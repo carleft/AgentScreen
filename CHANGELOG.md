@@ -10,10 +10,11 @@
 - 将 `Sources/AgentScreen/` 按职责重构为六层目录结构（`App`、`UI`、`Core`、`Automation`、`IPC`、`MCP`）。
 - 将原 `AgentScreenApp.swift` 拆分为 `App/AgentScreenApp.swift`、`App/AppCoordinator.swift` 与 `UI/MenuBarPopoverView.swift`。
 - 统一版本信息至根目录 `VERSION` 文件与 `App/AppInfo.swift`。
-- 升级 `build_app.sh`，支持递归扫描 Swift 源文件并新增无副作用的 `--check` 编译校验模式。
+- 统一将构建与安装脚本归档至 `scripts/` 目录（`scripts/build_app.sh`、`scripts/install_app.sh`）。
+- 升级 `scripts/build_app.sh`，支持递归扫描 Swift 源文件并新增无副作用的 `--check` 编译校验模式。
 
 ### 新增（Added）
-- 新增一键打包安装脚本 `install_app.sh`（支持自动优雅退出旧 GUI 实例、编译打包、安装到 `/Applications` 或 `~/Applications` 并启动）。
+- 新增一键打包安装脚本 `scripts/install_app.sh`（支持自动优雅退出旧 GUI 实例、编译打包、安装到 `/Applications` 或 `~/Applications` 并启动）。
 - 建立面向 AI Agent 的项目文档体系（`AGENTS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/VERSIONING.md`、`CHANGELOG.md`）。
 - 初始化 Git 仓库配置（`.gitignore`、`.gitattributes`）。
 

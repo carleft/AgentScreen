@@ -26,29 +26,29 @@ AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 A
 ### 仅编译校验（安全、无副作用）
 
 ```bash
-./build_app.sh --check
+./scripts/build_app.sh --check
 ```
 
 ### 一键打包并安装（本地测试推荐）
 
 ```bash
-./install_app.sh
+./scripts/install_app.sh
 ```
 
 默认会自动退出旧的 GUI 实例、编译打包、安装到 `/Applications/AgentScreen.app` 并启动应用。常用选项：
-- `./install_app.sh --user`：安装到 `~/Applications`
-- `./install_app.sh --no-launch`：仅打包安装，不自动启动
+- `./scripts/install_app.sh --user`：安装到 `~/Applications`
+- `./scripts/install_app.sh --no-launch`：仅打包安装，不自动启动
 
 ### 仅打包 `.app` 应用
 
 ```bash
-./build_app.sh
+./scripts/build_app.sh
 open dist/AgentScreen.app
 ```
 
 > 如需在重新打包后保留 macOS TCC 权限而不被重置，请指定本地开发者证书签名：
 > ```bash
-> CODESIGN_IDENTITY="Apple Development: ..." ./build_app.sh
+> CODESIGN_IDENTITY="Apple Development: ..." ./scripts/build_app.sh
 > ```
 
 ### MCP 客户端配置

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUNDLE_ID="local.antigravity.AgentScreen"
 APP_NAME="AgentScreen.app"
 SRC_APP="$ROOT/dist/$APP_NAME"
@@ -10,7 +10,7 @@ AUTO_LAUNCH=1
 
 usage() {
     cat <<'EOF'
-用法: ./install_app.sh [选项]
+用法: ./scripts/install_app.sh [选项]
 
 一键编译、打包、安装到 Applications 并启动 AgentScreen，方便本地测试。
 
@@ -24,9 +24,9 @@ usage() {
   CODESIGN_IDENTITY   代码签名身份（默认 "-" 即 ad-hoc 签名；指定本地证书可保留 TCC 权限）
 
 示例:
-  ./install_app.sh
-  ./install_app.sh --user
-  CODESIGN_IDENTITY="Apple Development: Your Name" ./install_app.sh
+  ./scripts/install_app.sh
+  ./scripts/install_app.sh --user
+  CODESIGN_IDENTITY="Apple Development: Your Name" ./scripts/install_app.sh
 EOF
 }
 
@@ -70,12 +70,12 @@ if pgrep -f "/AgentScreen\.app/Contents/MacOS/AgentScreen$" >/dev/null 2>&1; the
 fi
 
 echo "==> [2/4] 编译并打包 AgentScreen v${VERSION}..."
-CODESIGN_IDENTITY="$SIGN_IDENTITY" "$ROOT/build_app.sh"
+CODESIGN_IDENTITY="$SIGN_IDENTITY" "$ROOT/scripts/build_app.sh"
 
 echo "==> [3/4] 安装到 ${TARGET_APP}..."
 mkdir -p "$INSTALL_DIR"
 if [ ! -w "$INSTALL_DIR" ]; then
-    echo "错误: 目录 '$INSTALL_DIR' 无写入权限。可改用 './install_app.sh --user' 安装到 ~/Applications。" >&2
+    echo "错误: 目录 '$INSTALL_DIR' 无写入权限。可改用 './scripts/install_app.sh --user' 安装到 ~/Applications。" >&2
     exit 1
 fi
 rm -rf "$TARGET_APP"

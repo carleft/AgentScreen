@@ -49,7 +49,7 @@ chore(release): bump version to 0.2.0
 
 ## 3. 分支与日常迭代流
 
-- `main`：主干分支，始终保持可构建状态并通过 `./build_app.sh --check`。
+- `main`：主干分支，始终保持可构建状态并通过 `./scripts/build_app.sh --check`。
 - 功能 / 修复分支：`feat/<简短名称>`、`fix/<简短名称>`、`refactor/<简短名称>`。
 - 保持原子提交：避免把无关重构与新功能混在同一次提交里。
 - 涉及用户或 MCP 可见改动时，在同一提交/PR 中同步更新 `CHANGELOG.md` 的 `## [Unreleased]`。
@@ -61,6 +61,6 @@ chore(release): bump version to 0.2.0
 1. 将根目录 `VERSION` 更新为 `X.Y.Z`。
 2. 将 `Sources/AgentScreen/App/AppInfo.swift` 中的 `AppInfo.version` 更新为 `"X.Y.Z"`。
 3. 在 `CHANGELOG.md` 中将 `## [Unreleased]` 下的条目整理归档到 `## [X.Y.Z] - YYYY-MM-DD`。
-4. 运行 `./build_app.sh --check` 校验编译（准备正式打包 `dist/AgentScreen.app` 时再运行 `./build_app.sh`）。
+4. 运行 `./scripts/build_app.sh --check` 校验编译（准备正式打包 `dist/AgentScreen.app` 时再运行 `./scripts/build_app.sh`）。
 5. 提交版本变更：`chore(release): bump version to X.Y.Z`。
 6. 打上附注标签：`git tag -a vX.Y.Z -m "Release vX.Y.Z"`。
