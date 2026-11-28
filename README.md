@@ -1,49 +1,49 @@
 # AgentScreen
 
-Native macOS 14+ virtual display manager and MCP server for AI agents.
+面向 AI Agent 的原生 macOS 14+ 虚拟显示器管理工具与 MCP 服务器。
 
-AgentScreen creates an isolated virtual monitor (`CGVirtualDisplay`) where AI agents can launch or move apps, inspect Accessibility UI trees, inject input, and capture screenshots—while you keep your physical screens uninterrupted and monitor progress via a menu bar thumbnail or floating PiP preview.
+AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 AI Agent 可以在虚拟屏内启动或接管应用、读取辅助功能（Accessibility）UI 树、注入键鼠输入并截取画面；同时你的物理屏幕完全不受干扰，还可以通过菜单栏缩略图或桌面置顶浮窗（PiP）实时监看 Agent 的操作。
 
-## Features
+## 核心能力
 
-- **Virtual Display Management**: Create/destroy a 1920×1080 HiDPI virtual display positioned safely away from the macOS Dock.
-- **Window Management**: Move any app window onto the virtual screen and restore it back to its original physical screen position.
-- **Live Preview**: Menu bar popover thumbnail and always-on-top floating PiP preview powered by `ScreenCaptureKit`.
-- **UI Automation**: Accessibility tree reading (`ax_read`) and mouse/keyboard input injection (`input_send`) scoped to the virtual display.
-- **Isolated Chrome Cloning**: Clone existing Chrome profiles (excluding heavy caches/locks) into temporary user-data directories on the virtual screen.
-- **Built-in MCP Server**: Run the same binary with `--mcp` to expose 10 tools over stdio JSON-RPC 2.0.
+- **虚拟屏管理**：一键创建/销毁 1920×1080 HiDPI 虚拟显示器，自动避开 macOS Dock 方向安全排布。
+- **窗口迁移与还原**：将任意应用窗口移入虚拟屏，并在需要或关闭虚拟屏时自动还原回原始物理屏位置。
+- **实时预览**：基于 `ScreenCaptureKit` 提供菜单栏实时缩略图与桌面置顶浮窗预览。
+- **UI 自动化**：支持读取辅助功能 UI 树（`ax_read`）及限定在虚拟屏内的键鼠输入注入（`input_send`）。
+- **Chrome 隔离克隆**：自动发现本机 Chrome Profile，排除大体积缓存与锁文件后克隆到临时目录并在虚拟屏中独立启动。
+- **内置 MCP 服务器**：同一二进制加上 `--mcp` 参数即可通过 stdio JSON-RPC 2.0 暴露 10 个 MCP 工具。
 
-## Requirements
+## 环境要求
 
-- macOS 14.0+ (Apple Silicon `arm64`)
-- Xcode Command Line Tools (`swiftc`)
-- Permissions (for the GUI app):
-  - **Accessibility**: Required to move windows and read/drive AX UI trees.
-  - **Screen Recording**: Required for live thumbnails, floating preview, and `screen_capture`.
+- macOS 14.0+（Apple Silicon `arm64`）
+- Xcode Command Line Tools（`swiftc`）
+- 系统权限（授予 GUI 应用）：
+  - **辅助功能（Accessibility）**：用于移动窗口、读取 UI 树与发送键鼠事件。
+  - **屏幕录制（Screen Recording）**：用于菜单栏缩略图、桌面浮窗与 `screen_capture` 截图。
 
-## Quick Start
+## 快速开始
 
-### Compile Check (Safe, No Side Effects)
+### 仅编译校验（安全、无副作用）
 
 ```bash
 ./build_app.sh --check
 ```
 
-### Build `.app` Bundle
+### 打包 `.app` 应用
 
 ```bash
 ./build_app.sh
 open dist/AgentScreen.app
 ```
 
-> To preserve macOS TCC permissions across rebuilds, sign with a local certificate:
+> 如需在重新打包后保留 macOS TCC 权限而不被重置，请指定本地开发者证书签名：
 > ```bash
 > CODESIGN_IDENTITY="Apple Development: ..." ./build_app.sh
 > ```
 
-### MCP Client Configuration
+### MCP 客户端配置
 
-Configure your MCP client (e.g., Antigravity, Claude Desktop, Cursor) to launch the `--mcp` bridge:
+在 MCP 客户端（如 Antigravity、Claude Desktop、Cursor）中配置 `--mcp` 启动项：
 
 ```json
 {
@@ -56,11 +56,11 @@ Configure your MCP client (e.g., Antigravity, Claude Desktop, Cursor) to launch 
 }
 ```
 
-Ensure `AgentScreen.app` is running in the menu bar so the local Unix socket (`/tmp/agentscreen.sock`) is active.
+请确保 `AgentScreen.app` 已在菜单栏运行，以保持本地 Unix Socket（`/tmp/agentscreen.sock`）处于监听状态。
 
-## Documentation
+## 相关文档
 
-- [AGENTS.md](AGENTS.md) — Rules and workflow for AI coding agents
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Module layers, IPC/MCP flow, and macOS internals
-- [docs/VERSIONING.md](docs/VERSIONING.md) — Commit conventions, SemVer, and release checklist
-- [CHANGELOG.md](CHANGELOG.md) — Version history
+- [AGENTS.md](AGENTS.md) —— AI 编程 Agent 的开发约束与交付清单
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) —— 模块分层、IPC/MCP 数据流与 macOS 底层说明
+- [docs/VERSIONING.md](docs/VERSIONING.md) —— 提交规范、SemVer 版本规则与发版清单
+- [CHANGELOG.md](CHANGELOG.md) —— 版本变更日志

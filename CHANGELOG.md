@@ -1,28 +1,27 @@
-# Changelog
+# 变更日志（Changelog）
 
-All notable changes to **AgentScreen** are documented in this file.
+本文件记录 **AgentScreen** 的所有重要变更。
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本（SemVer）](https://semver.org/lang/zh-CN/)。
 
 ## [Unreleased]
 
-### Changed
-- Reorganized `Sources/AgentScreen/` into six clear layers (`App`, `UI`, `Core`, `Automation`, `IPC`, `MCP`).
-- Split `AgentScreenApp.swift` into `App/AgentScreenApp.swift`, `App/AppCoordinator.swift`, and `UI/MenuBarPopoverView.swift`.
-- Centralized version metadata in `VERSION` and `App/AppInfo.swift`.
-- Enhanced `build_app.sh` with recursive Swift file discovery and a non-destructive `--check` compile mode.
+### 变更（Changed）
+- 将 `Sources/AgentScreen/` 按职责重构为六层目录结构（`App`、`UI`、`Core`、`Automation`、`IPC`、`MCP`）。
+- 将原 `AgentScreenApp.swift` 拆分为 `App/AgentScreenApp.swift`、`App/AppCoordinator.swift` 与 `UI/MenuBarPopoverView.swift`。
+- 统一版本信息至根目录 `VERSION` 文件与 `App/AppInfo.swift`。
+- 升级 `build_app.sh`，支持递归扫描 Swift 源文件并新增无副作用的 `--check` 编译校验模式。
 
-### Added
-- Agent-friendly project documentation (`AGENTS.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/VERSIONING.md`, `CHANGELOG.md`).
-- Git repository configuration (`.gitignore`, `.gitattributes`).
+### 新增（Added）
+- 建立面向 AI Agent 的项目文档体系（`AGENTS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/VERSIONING.md`、`CHANGELOG.md`）。
+- 初始化 Git 仓库配置（`.gitignore`、`.gitattributes`）。
 
 ## [0.1.0] - 2026-11-28
 
-### Added
-- Menu bar app with virtual display creation/destruction (`CGVirtualDisplay`).
-- Window discovery, movement to/from virtual screen, and original frame restoration.
-- Live menu bar thumbnail and floating PiP preview window (`ScreenCaptureKit`).
-- Accessibility UI tree reader and `CGEvent` input controller.
-- Chrome profile discovery and isolated profile cloning into the virtual display.
-- Local Unix domain socket IPC server (`/tmp/agentscreen.sock`) and `--mcp` stdio JSON-RPC bridge exposing 10 MCP tools.
+### 新增（Added）
+- 菜单栏应用与虚拟显示器创建/销毁能力（`CGVirtualDisplay`）。
+- 窗口枚举、移入/拿回虚拟屏及原始位置还原能力。
+- 基于 `ScreenCaptureKit` 的菜单栏实时缩略图与桌面置顶浮窗预览。
+- 辅助功能（Accessibility）UI 树读取与 `CGEvent` 键鼠输入控制器。
+- Chrome Profile 发现与隔离克隆启动至虚拟屏能力。
+- 本地 Unix Domain Socket IPC 服务（`/tmp/agentscreen.sock`）与 `--mcp` stdio JSON-RPC 桥接（暴露 10 个 MCP 工具）。

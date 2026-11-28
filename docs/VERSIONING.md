@@ -1,66 +1,66 @@
-# Versioning & Iteration Guide
+# 版本迭代与发布规范
 
-This document defines how **AgentScreen** evolves across commits, branches, and releases so both humans and AI agents follow a consistent, predictable workflow.
+本文档定义 **AgentScreen** 在提交记录、分支协作与版本发布中的统一规范，确保人类开发者与 AI Agent 遵循一致、可预期的迭代流程。
 
-## 1. Semantic Versioning (SemVer)
+## 1. 语义化版本（SemVer）
 
-Version format: `MAJOR.MINOR.PATCH` (currently tracked in the root `VERSION` file).
+版本格式为 `MAJOR.MINOR.PATCH`（当前版本记录在根目录 `VERSION` 文件中）：
 
-- **MAJOR (`X.0.0`)**: Breaking changes to MCP tool names/schemas, IPC protocol envelopes, or minimum macOS requirements.
-- **MINOR (`0.X.0`)**: Backwards-compatible new features (new MCP tools, new UI controls, new automation capabilities).
-- **PATCH (`0.1.X`)**: Bug fixes, stability improvements, internal refactors, and documentation updates.
+- **主版本（`X.0.0`）**：包含破坏性变更，例如修改/删除 MCP 工具名或必填参数、调整 IPC 协议结构、提升最低 macOS 版本要求。
+- **次版本（`0.X.0`）**：向下兼容的新功能，例如新增 MCP 工具、新增 UI 交互控制、新增自动化能力。
+- **修订号（`0.1.X`）**：缺陷修复、稳定性增强、内部重构与文档更新。
 
-While on `0.x.y`, minor versions may evolve rapidly, but breaking MCP schema changes must still be explicitly documented in `CHANGELOG.md`.
+在 `0.x.y` 阶段次版本可较快演进，但任何破坏 MCP Schema 兼容性的改动都必须在 `CHANGELOG.md` 中明确标注。
 
-## 2. Commit Message Convention
+## 2. 提交信息规范（Conventional Commits）
 
-Use **Conventional Commits**:
+统一使用约定式提交格式：
 
 ```text
-<type>(<scope>): <short imperative summary>
+<type>(<scope>): <简明祈使句摘要>
 ```
 
-### Allowed Types
+### 允许的 Type
 
-| Type | When to use |
+| Type | 使用场景 |
 | :--- | :--- |
-| `feat` | New user-facing feature or MCP tool |
-| `fix` | Bug fix |
-| `refactor` | Code restructuring without behavior change |
-| `perf` | Performance improvement |
-| `docs` | Documentation only (`README.md`, `AGENTS.md`, `docs/`, `CHANGELOG.md`) |
-| `build` | Build scripts, `Package.swift`, signing/packaging changes |
-| `chore` | Tooling, `.gitignore`, release version bumps |
-| `test` | Adding or updating tests |
+| `feat` | 新增面向用户的功能或 MCP 工具 |
+| `fix` | 修复缺陷或异常 |
+| `refactor` | 不改变外部行为的代码结构重构 |
+| `perf` | 性能优化 |
+| `docs` | 仅文档变更（`README.md`、`AGENTS.md`、`docs/`、`CHANGELOG.md`） |
+| `build` | 构建脚本、`Package.swift`、签名与打包调整 |
+| `chore` | 工具配置、`.gitignore`、版本号升级 |
+| `test` | 新增或修改测试 |
 
-### Recommended Scopes
+### 推荐的 Scope
 
-`app`, `ui`, `core`, `display`, `window`, `capture`, `ax`, `chrome`, `ipc`, `mcp`, `build`, `docs`, `release`
+`app`、`ui`、`core`、`display`、`window`、`capture`、`ax`、`chrome`、`ipc`、`mcp`、`build`、`docs`、`release`
 
-### Examples
+### 示例
 
 ```text
 feat(mcp): add window_resize tool for virtual screen layout
 fix(display): guard against empty bounds after virtual display creation
 refactor(ui): extract MenuBarPopoverView from AgentScreenApp
-docs(agents): document safe --check build workflow
+docs(agents): update safe --check build workflow
 chore(release): bump version to 0.2.0
 ```
 
-## 3. Branching & Iteration Workflow
+## 3. 分支与日常迭代流
 
-- `main`: Always releasable and passes `./build_app.sh --check`.
-- Feature / fix branches: `feat/<short-name>`, `fix/<short-name>`, `refactor/<short-name>`.
-- Keep commits atomic and logical: avoid mixing unrelated refactors with feature work in the same commit.
-- Update `CHANGELOG.md` under `## [Unreleased]` as part of the same PR/commit that introduces a notable change.
+- `main`：主干分支，始终保持可构建状态并通过 `./build_app.sh --check`。
+- 功能 / 修复分支：`feat/<简短名称>`、`fix/<简短名称>`、`refactor/<简短名称>`。
+- 保持原子提交：避免把无关重构与新功能混在同一次提交里。
+- 涉及用户或 MCP 可见改动时，在同一提交/PR 中同步更新 `CHANGELOG.md` 的 `## [Unreleased]`。
 
-## 4. Release Checklist
+## 4. 发版检查清单
 
-When cutting a new release `vX.Y.Z`:
+发布新版本 `vX.Y.Z` 时按顺序执行：
 
-1. Update `VERSION` to `X.Y.Z`.
-2. Update `AppInfo.version` in `Sources/AgentScreen/App/AppInfo.swift` to `"X.Y.Z"`.
-3. Move items in `CHANGELOG.md` from `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`.
-4. Run `./build_app.sh --check` (and `./build_app.sh` when ready to package `dist/AgentScreen.app`).
-5. Commit with `chore(release): bump version to X.Y.Z`.
-6. Tag the commit: `git tag -a vX.Y.Z -m "Release vX.Y.Z"`.
+1. 将根目录 `VERSION` 更新为 `X.Y.Z`。
+2. 将 `Sources/AgentScreen/App/AppInfo.swift` 中的 `AppInfo.version` 更新为 `"X.Y.Z"`。
+3. 在 `CHANGELOG.md` 中将 `## [Unreleased]` 下的条目整理归档到 `## [X.Y.Z] - YYYY-MM-DD`。
+4. 运行 `./build_app.sh --check` 校验编译（准备正式打包 `dist/AgentScreen.app` 时再运行 `./build_app.sh`）。
+5. 提交版本变更：`chore(release): bump version to X.Y.Z`。
+6. 打上附注标签：`git tag -a vX.Y.Z -m "Release vX.Y.Z"`。
