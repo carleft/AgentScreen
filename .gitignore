@@ -1,0 +1,35 @@
+# SwiftPM / Xcode
+.build/
+.swiftpm/
+Packages/
+Package.resolved
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# Build outputs
+dist/
+*.app/
+*.dSYM/
+*.dmg
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Runtime / temp artifacts
+*.sock
+*.log
+tmp/
+.env
+.env.*
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*~
