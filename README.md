@@ -29,7 +29,17 @@ AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 A
 ./build_app.sh --check
 ```
 
-### 打包 `.app` 应用
+### 一键打包并安装（本地测试推荐）
+
+```bash
+./install_app.sh
+```
+
+默认会自动退出旧的 GUI 实例、编译打包、安装到 `/Applications/AgentScreen.app` 并启动应用。常用选项：
+- `./install_app.sh --user`：安装到 `~/Applications`
+- `./install_app.sh --no-launch`：仅打包安装，不自动启动
+
+### 仅打包 `.app` 应用
 
 ```bash
 ./build_app.sh

@@ -13,6 +13,7 @@
 - 升级 `build_app.sh`，支持递归扫描 Swift 源文件并新增无副作用的 `--check` 编译校验模式。
 
 ### 新增（Added）
+- 新增一键打包安装脚本 `install_app.sh`（支持自动优雅退出旧 GUI 实例、编译打包、安装到 `/Applications` 或 `~/Applications` 并启动）。
 - 建立面向 AI Agent 的项目文档体系（`AGENTS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/VERSIONING.md`、`CHANGELOG.md`）。
 - 初始化 Git 仓库配置（`.gitignore`、`.gitattributes`）。
 

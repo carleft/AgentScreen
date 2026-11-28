@@ -37,11 +37,12 @@ Sources/AgentScreen/
   ./build_app.sh --check
   ```
   将全部 Swift 源码编译到临时二进制文件，不会覆盖 `dist/AgentScreen.app`，也不会触碰 macOS TCC 权限。
-- **完整 `.app` 打包构建（仅在需要产出新安装包时执行）：**
+- **完整 `.app` 打包构建 / 一键安装（仅在需要产出新安装包或本地测试时执行）：**
   ```bash
   ./build_app.sh
+  ./install_app.sh
   ```
-  > **警告：** `./build_app.sh` 会覆盖 `dist/AgentScreen.app`（该二进制可能正作为 MCP 服务运行），且在 ad-hoc 签名（`CODESIGN_IDENTITY="-"`）下会执行 `tccutil reset` 清除辅助功能与屏幕录制权限。除非用户明确要求，否则不要在活跃会话期间静默执行完整打包。
+  > **警告：** `./build_app.sh` 与 `./install_app.sh` 会覆盖 `dist/AgentScreen.app`（该二进制可能正作为 MCP 服务运行），且在 ad-hoc 签名（`CODESIGN_IDENTITY="-"`）下会执行 `tccutil reset` 清除辅助功能与屏幕录制权限。除非用户明确要求，否则不要在活跃会话期间静默执行完整打包或安装。
 
 ## 4. 编码风格与不变量
 
