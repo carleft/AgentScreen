@@ -1,5 +1,12 @@
 # AgentScreen
 
+> **AgentScreen** is a native macOS menu bar app and MCP server that creates a separate virtual display (`CGVirtualDisplay`)
+> so AI agents can operate GUI apps without touching your physical screens.
+> Key features: move app windows onto the virtual display, read the Accessibility UI tree, inject keyboard/mouse input,
+> capture screenshots, live preview (menu bar thumbnail / floating PiP), and clone a Chrome profile into an isolated window.
+> It exposes 11 MCP tools over stdio JSON-RPC 2.0 (`--mcp`).
+> Requirements: Apple Silicon (arm64) only, macOS 14+. Build with Xcode Command Line Tools: `./scripts/build_app.sh`.
+
 面向 AI Agent 的原生 macOS 14+ 虚拟显示器管理工具与 MCP 服务器。
 
 AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 AI Agent 可以在虚拟屏内启动或接管应用、读取辅助功能（Accessibility）UI 树、注入键鼠输入并截取画面；同时你的物理屏幕完全不受干扰，还可以通过菜单栏缩略图或桌面置顶浮窗（PiP）实时监看 Agent 的操作。
@@ -21,6 +28,31 @@ AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 A
 - 系统权限（授予 GUI 应用）：
   - **辅助功能（Accessibility）**：用于移动窗口、读取 UI 树与发送键鼠事件。
   - **屏幕录制（Screen Recording）**：用于菜单栏缩略图、桌面浮窗与 `screen_capture` 截图。
+
+## 安装
+
+仅支持 **Apple Silicon（arm64）** 与 **macOS 14+**，不支持 Intel Mac。
+
+### 方式 A：源码构建（推荐开发者）
+
+需要先安装 Xcode Command Line Tools（`xcode-select --install`）。
+
+```bash
+git clone <repository-url> AgentScreen
+cd AgentScreen
+./scripts/install_app.sh
+```
+
+该脚本会编译并安装到 `/Applications/AgentScreen.app`，随后自动启动应用。
+
+### 方式 B：预编译包
+
+从 GitHub Releases 页面下载 `AgentScreen-<version>-arm64.zip` 并解压。注意：
+
+- 该 zip 为 ad-hoc 签名，**未使用 Developer ID 签名，也未经 Apple 公证**。
+- 首次打开需右键应用 →「打开」，或执行：`xattr -dr com.apple.quarantine /Applications/AgentScreen.app`
+- 每次升级后需重新授予辅助功能与屏幕录制权限。
+- 可用同一 Release 中的 `SHA256SUMS` 校验下载文件。
 
 ## 快速开始
 
