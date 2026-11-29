@@ -7,6 +7,7 @@
 ## [Unreleased]
 
 ### 变更（Changed）
+- 将 `UI/MenuBarPopoverView.swift` 中的窗口分组、权限行、窗口行、悬停按钮与弹窗宿主窗口观察器等辅助视图拆到 `UI/MenuBarPopoverComponents.swift`，主视图文件降到 500 行以内以符合 AGENTS.md 的单文件约束；仅移动代码并放宽 `private` 访问级别，行为不变。
 - 将 `Core/WindowManager.swift` 与 `Automation/ChromeCloner.swift` 中散落的边距、轮询次数与间隔、Chrome 窗口尺寸区间等魔法数字收敛为具名常量（`WindowTuning`、`ChromeTuning`），数值与行为保持不变，便于集中调整。
 - 将 `Sources/AgentScreen/` 按职责重构为六层目录结构（`App`、`UI`、`Core`、`Automation`、`IPC`、`MCP`）。
 - 将原 `AgentScreenApp.swift` 拆分为 `App/AgentScreenApp.swift`、`App/AppCoordinator.swift` 与 `UI/MenuBarPopoverView.swift`。
