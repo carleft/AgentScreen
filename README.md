@@ -11,7 +11,7 @@ AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 A
 - **实时预览**：基于 `ScreenCaptureKit` 提供菜单栏实时缩略图与桌面置顶浮窗预览。
 - **UI 自动化**：支持读取辅助功能 UI 树（`ax_read`）及限定在虚拟屏内的键鼠输入注入（`input_send`）。
 - **Chrome 隔离克隆**：自动发现本机 Chrome Profile，排除大体积缓存与锁文件后克隆到临时目录并在虚拟屏中独立启动。
-- **内置 MCP 服务器**：同一二进制加上 `--mcp` 参数即可通过 stdio JSON-RPC 2.0 暴露 10 个 MCP 工具。
+- **内置 MCP 服务器**：同一二进制加上 `--mcp` 参数即可通过 stdio JSON-RPC 2.0 暴露 11 个 MCP 工具。
 
 ## 环境要求
 
