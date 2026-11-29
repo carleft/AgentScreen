@@ -34,6 +34,13 @@ enum DockOrientation: String {
     }
 }
 
+private struct DisplayBaselineEntry {
+    let displayID: CGDirectDisplayID
+    let origin: CGPoint
+    let width: CGFloat
+    let isMirrored: Bool
+}
+
 @MainActor
 final class DisplayManager: ObservableObject {
     @Published private(set) var virtualDisplayID: CGDirectDisplayID?
@@ -41,14 +48,31 @@ final class DisplayManager: ObservableObject {
     @Published private(set) var lastError: String?
 
     private var virtualDisplayObject: AnyObject?
+    private var savedBaseline: [DisplayBaselineEntry] = []
 
     var isRunning: Bool { virtualDisplayID != nil }
+
+    var virtualDisplayName: String {
+        if let id = virtualDisplayID,
+           let screen = NSScreen.screens.first(where: { Self.displayID(of: $0) == id }) {
+            return screen.localizedName
+        }
+        return "AgentScreen"
+    }
+
+    private static func displayID(of screen: NSScreen) -> CGDirectDisplayID? {
+        screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+    }
 
     func createVirtualDisplay(width: Int32 = 1920, height: Int32 = 1080, hiDPI: Bool = true) {
         guard virtualDisplayID == nil else { return }
         lastError = nil
 
-        let targetOrigin = computeSafeOrigin(width: width, height: height)
+        let baseline = captureBaseline()
+        let targetOrigin = computeSafeOrigin(
+            from: baseline,
+            virtualSize: CGSize(width: Int(width), height: Int(height))
+        )
 
         let created: (obj: AnyObject, id: CGDirectDisplayID)? = autoreleasepool {
             guard
@@ -125,12 +149,9 @@ final class DisplayManager: ObservableObject {
 
         guard let created else { return }
 
-        // Place virtual display safely away from the user's Dock edge
-        var cfg: CGDisplayConfigRef?
-        if CGBeginDisplayConfiguration(&cfg) == .success {
-            CGConfigureDisplayOrigin(cfg, created.id, targetOrigin.x, targetOrigin.y)
-            CGCompleteDisplayConfiguration(cfg, .forSession)
-        }
+        savedBaseline = baseline
+        waitForDisplayOnline(created.id)
+        applyTopology(virtualDisplayID: created.id, virtualOrigin: targetOrigin, baseline: baseline)
 
         virtualDisplayObject = created.obj
         virtualDisplayID = created.id
@@ -138,30 +159,106 @@ final class DisplayManager: ObservableObject {
     }
 
     func destroyVirtualDisplay() {
+        let oldID = virtualDisplayID
+        let baseline = savedBaseline
+        savedBaseline = []
+
         autoreleasepool {
             virtualDisplayObject = nil
         }
         virtualDisplayID = nil
         virtualDisplayBounds = .zero
+
+        if let oldID, !baseline.isEmpty {
+            waitForDisplayOffline(oldID)
+            restoreBaselineIfNeeded(baseline)
+        }
     }
 
-    private func computeSafeOrigin(width: Int32, height: Int32) -> (x: Int32, y: Int32) {
-        let physicalIDs = activeDisplayIDs()
-        let bounds = physicalIDs.map { CGDisplayBounds($0) }
-        let minX = Int32(bounds.map(\.minX).min() ?? 0)
-        let maxX = Int32(bounds.map(\.maxX).max() ?? CGFloat(width))
+    private func captureBaseline() -> [DisplayBaselineEntry] {
+        activeDisplayIDs().map { id in
+            let bounds = CGDisplayBounds(id)
+            return DisplayBaselineEntry(
+                displayID: id,
+                origin: bounds.origin,
+                width: bounds.width,
+                isMirrored: CGDisplayMirrorsDisplay(id) != kCGNullDirectDisplay
+            )
+        }
+    }
+
+    /// macOS anchors the Dock to the outermost display edge in the Dock's direction: with a
+    /// right-pinned Dock the Dock is drawn on the rightmost display, with a left-pinned Dock on
+    /// the leftmost one, and with a bottom-pinned Dock on the bottommost one. Attaching the
+    /// virtual display on that side therefore steals the Dock (and the mouse travel to it) from
+    /// the user's physical screen. Park the virtual display on the opposite side instead, offset
+    /// diagonally so it shares at most a corner with the physical arrangement.
+    private func computeSafeOrigin(
+        from baseline: [DisplayBaselineEntry],
+        virtualSize: CGSize
+    ) -> (x: Int32, y: Int32) {
+        let active = baseline.filter { !$0.isMirrored }
+        guard let minX = active.map(\.origin.x).min(),
+              let maxX = active.map({ $0.origin.x + $0.width }).max(),
+              let minY = active.map(\.origin.y).min()
+        else {
+            return (0, 0)
+        }
+        let width = Int32(virtualSize.width)
+        let height = Int32(virtualSize.height)
 
         switch DockOrientation.current() {
         case .right:
-            // Keep physical display(s) as the rightmost edge so right-pinned Dock never jumps
-            return (minX - width, 0)
+            return (Int32(minX) - width, Int32(minY) - height)
         case .left:
-            // Keep physical display(s) as the leftmost edge so left-pinned Dock never jumps
-            return (maxX, 0)
+            return (Int32(maxX), Int32(minY) - height)
         case .bottom:
-            // Place to the left (or right) so bottom Dock stays on the main physical display
-            return (minX - width, 0)
+            return (Int32(maxX), Int32(minY) - height)
         }
+    }
+
+    private func waitForDisplayOnline(_ displayID: CGDirectDisplayID) {
+        for _ in 0..<15 {
+            if activeDisplayIDs().contains(displayID) { return }
+            RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+        }
+    }
+
+    private func waitForDisplayOffline(_ displayID: CGDirectDisplayID) {
+        for _ in 0..<15 {
+            if !activeDisplayIDs().contains(displayID) { return }
+            RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+        }
+    }
+
+    private func applyTopology(
+        virtualDisplayID: CGDirectDisplayID,
+        virtualOrigin: (x: Int32, y: Int32),
+        baseline: [DisplayBaselineEntry]
+    ) {
+        var cfg: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&cfg) == .success, let cfg else { return }
+        for entry in baseline where !entry.isMirrored {
+            CGConfigureDisplayOrigin(cfg, entry.displayID, Int32(entry.origin.x), Int32(entry.origin.y))
+        }
+        CGConfigureDisplayOrigin(cfg, virtualDisplayID, virtualOrigin.x, virtualOrigin.y)
+        _ = CGCompleteDisplayConfiguration(cfg, .forSession)
+    }
+
+    private func restoreBaselineIfNeeded(_ baseline: [DisplayBaselineEntry]) {
+        let drifted = baseline.contains { entry in
+            guard !entry.isMirrored else { return false }
+            let current = CGDisplayBounds(entry.displayID).origin
+            return abs(current.x - entry.origin.x) > 1 || abs(current.y - entry.origin.y) > 1
+        }
+        guard drifted else { return }
+
+        var cfg: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&cfg) == .success, let cfg else { return }
+        for entry in baseline where !entry.isMirrored {
+            CGConfigureDisplayOrigin(cfg, entry.displayID, Int32(entry.origin.x), Int32(entry.origin.y))
+        }
+        _ = CGCompleteDisplayConfiguration(cfg, .forSession)
     }
 
     private func activeDisplayIDs() -> [CGDirectDisplayID] {
