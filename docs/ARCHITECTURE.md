@@ -43,8 +43,8 @@ flowchart LR
 | `screen_destroy` | `AppCoordinator` / `DisplayManager` | 还原虚拟屏上的窗口并销毁虚拟显示器 |
 | `window_list` | `WindowManager` | 列出当前可见应用窗口及其是否位于虚拟屏中 |
 | `window_move` | `WindowManager` | 将指定窗口移入或拿回虚拟屏（支持自定义位置尺寸） |
-| `screen_capture` | `ScreenCaptureKit`（经由 `IPCServer`） | 截取虚拟屏画面（以 MCP 图片内容 + 元数据返回） |
 | `floating_preview` | `AppCoordinator` / `FloatingPreviewController` | 打开、关闭或切换桌面置顶浮窗预览 |
+| `screen_capture` | `ScreenCaptureKit`（经由 `IPCServer`） | 截取虚拟屏画面（以 MCP 图片内容 + 元数据返回） |
 | `ax_read` | `AXInputController` | 读取指定窗口或应用的辅助功能 UI 树 |
 | `input_send` | `AXInputController` | 注入点击、移动、拖拽、滚动、文本输入或快捷键事件 |
 | `chrome_profiles` | `ChromeCloner` | 列出本机 Google Chrome Profile 列表 |
@@ -53,5 +53,5 @@ flowchart LR
 ## macOS 底层约束
 
 - **私有 API（`CGVirtualDisplay`）**：在 `DisplayManager` 中通过 `NSClassFromString` 与 Objective-C IMP 动态加载调用。所有不安全类型转换必须严格封装在 `DisplayManager` 内部。
-- **TCC 权限与代码签名**：ad-hoc 签名（`CODESIGN_IDENTITY="-"`）每次重新编译都会改变 CDHash，导致已授予的辅助功能与屏幕录制权限失效。`scripts/build_app.sh` 会在 ad-hoc 构建时自动重置旧 TCC 记录；日常开发验证请使用 `./scripts/build_app.sh --check`，避免影响运行中的应用与权限。
+- **TCC 权限与代码签名**：ad-hoc 签名（`CODESIGN_IDENTITY="-"`）每次重新编译都会改变 CDHash，导致已授予的辅助功能与屏幕录制权限失效。可运行 `./scripts/setup_signing.sh` 在登录钥匙串创建本地自签名证书 `AgentScreen Local Dev`，`scripts/build_app.sh` 会自动检测并使用该证书（或本机 `Apple Development` 证书）签名以持久保留 TCC 权限；仅在回退为 ad-hoc 签名时才会重置旧 TCC 记录。日常开发验证请使用 `./scripts/build_app.sh --check`，避免影响运行中的应用与权限。
 - **Socket 安全**：`IPCServer` 创建的 `/tmp/agentscreen.sock` 权限为 `0600`（仅当前用户可读写），并在优雅退出时自动清理。
