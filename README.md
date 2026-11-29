@@ -35,9 +35,19 @@ AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 A
 ./scripts/install_app.sh
 ```
 
-默认会自动退出旧的 GUI 实例、编译打包、安装到 `/Applications/AgentScreen.app` 并启动应用。常用选项：
+默认会自动退出旧的 GUI 实例、编译打包、安装到 `/Applications/AgentScreen.app` 并启动应用（不会在 `dist/` 保留重复副本）。常用选项：
 - `./scripts/install_app.sh --user`：安装到 `~/Applications`
 - `./scripts/install_app.sh --no-launch`：仅打包安装，不自动启动
+
+### 保留系统权限（推荐，仅需执行一次）
+
+默认 ad-hoc 签名在每次重编译后会重置辅助功能与屏幕录制权限。运行一次以下命令创建并信任本地开发证书 `AgentScreen Local Dev`：
+
+```bash
+./scripts/setup_signing.sh
+```
+
+此后 `build_app.sh` 与 `install_app.sh` 会自动使用该证书签名，重新打包安装后**无需再次授权**。也可通过 `CODESIGN_IDENTITY="..."` 显式指定其他证书。
 
 ### 仅打包 `.app` 应用
 
@@ -45,11 +55,6 @@ AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 A
 ./scripts/build_app.sh
 open dist/AgentScreen.app
 ```
-
-> 如需在重新打包后保留 macOS TCC 权限而不被重置，请指定本地开发者证书签名：
-> ```bash
-> CODESIGN_IDENTITY="Apple Development: ..." ./scripts/build_app.sh
-> ```
 
 ### MCP 客户端配置
 
@@ -59,7 +64,7 @@ open dist/AgentScreen.app
 {
   "mcpServers": {
     "agentscreen": {
-      "command": "/path/to/AgentScreen/dist/AgentScreen.app/Contents/MacOS/AgentScreen",
+      "command": "/Applications/AgentScreen.app/Contents/MacOS/AgentScreen",
       "args": ["--mcp"]
     }
   }
