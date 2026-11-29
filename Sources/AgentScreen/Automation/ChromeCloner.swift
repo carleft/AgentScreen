@@ -2,6 +2,22 @@ import AppKit
 import CoreGraphics
 import Foundation
 
+/// Window geometry and wait settings for cloned Chrome instances.
+private enum ChromeTuning {
+    /// Offset of the Chrome window from the virtual display's top-left corner.
+    static let windowOffset: CGFloat = 40
+    /// Space reserved around the window inside the virtual display.
+    static let screenInset: CGFloat = 80
+    static let widthRange: ClosedRange<CGFloat> = 800...1440
+    static let heightRange: ClosedRange<CGFloat> = 600...960
+    /// Smallest frame still treated as the main browser window.
+    static let minMainWindowWidth: CGFloat = 400
+    static let minMainWindowHeight: CGFloat = 300
+    /// Waiting for the window to appear: attempts x interval (8s total).
+    static let windowPollAttempts = 40
+    static let windowPollIntervalNanos: UInt64 = 200_000_000
+}
+
 @MainActor
 final class ChromeCloner {
     struct ClonedInstance {
@@ -91,10 +107,14 @@ final class ChromeCloner {
         let dstProfileDir = tempRoot.appendingPathComponent(profile, isDirectory: true)
         try copyProfileDirectory(from: sourceProfileDir, to: dstProfileDir)
 
-        let targetW = Int(min(1440, max(800, virtualBounds.width - 80)))
-        let targetH = Int(min(960, max(600, virtualBounds.height - 80)))
-        let posX = Int(virtualBounds.minX + 40)
-        let posY = Int(virtualBounds.minY + 40)
+        let targetW = Int(min(
+            ChromeTuning.widthRange.upperBound,
+            max(ChromeTuning.widthRange.lowerBound, virtualBounds.width - ChromeTuning.screenInset)))
+        let targetH = Int(min(
+            ChromeTuning.heightRange.upperBound,
+            max(ChromeTuning.heightRange.lowerBound, virtualBounds.height - ChromeTuning.screenInset)))
+        let posX = Int(virtualBounds.minX + ChromeTuning.windowOffset)
+        let posY = Int(virtualBounds.minY + ChromeTuning.windowOffset)
 
         var args = [
             "--user-data-dir=\(tempRoot.path)",
@@ -121,11 +141,12 @@ final class ChromeCloner {
 
         // Wait up to 8s for the main Chrome window to appear, then ensure it is positioned on the virtual screen
         var foundWin: ManagedWindow?
-        for _ in 0..<40 {
-            try? await Task.sleep(nanoseconds: 200_000_000)
+        for _ in 0..<ChromeTuning.windowPollAttempts {
+            try? await Task.sleep(nanoseconds: ChromeTuning.windowPollIntervalNanos)
             windowManager.refreshWindows(virtualBounds: virtualBounds)
             let pidWins = windowManager.windows.filter { $0.pid == pid }
-            if let mainWin = pidWins.first(where: { $0.frame.width >= 400 && $0.frame.height >= 300 }) {
+            if let mainWin = pidWins.first(where: { $0.frame.width >= ChromeTuning.minMainWindowWidth
+                && $0.frame.height >= ChromeTuning.minMainWindowHeight }) {
                 foundWin = mainWin
                 break
             }
@@ -134,7 +155,7 @@ final class ChromeCloner {
             }
         }
 
-        let targetRect = CGRect(x: 40, y: 40, width: CGFloat(targetW), height: CGFloat(targetH))
+        let targetRect = CGRect(x: ChromeTuning.windowOffset, y: ChromeTuning.windowOffset, width: CGFloat(targetW), height: CGFloat(targetH))
         return (pid, foundWin, tempRoot.path, targetRect)
     }
 

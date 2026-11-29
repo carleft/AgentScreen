@@ -20,6 +20,21 @@ struct ManagedWindow: Identifiable, Equatable {
     }
 }
 
+/// Tunable layout and timing values used when placing and polling windows.
+private enum WindowTuning {
+    /// Gap kept between a window and the virtual display edge.
+    static let virtualScreenMargin: CGFloat = 40
+    /// Horizontal / vertical space left around a window restored onto the main display.
+    static let restoreHorizontalInset: CGFloat = 80
+    static let restoreVerticalInset: CGFloat = 100
+    /// Post-move refresh polling: attempts x interval.
+    static let postMovePollAttempts = 15
+    static let postMovePollIntervalNanos: UInt64 = 60_000_000
+    /// `waitForPlacement` polling interval.
+    static let placementPollIntervalNanos: UInt64 = 50_000_000
+    static let placementTimeout: TimeInterval = 1.5
+}
+
 @MainActor
 final class WindowManager: ObservableObject {
     @Published private(set) var windows: [ManagedWindow] = []
@@ -138,7 +153,7 @@ final class WindowManager: ObservableObject {
         windowID: CGWindowID,
         onVirtual: Bool,
         virtualBounds: CGRect?,
-        timeout: TimeInterval = 1.5
+        timeout: TimeInterval = WindowTuning.placementTimeout
     ) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
@@ -147,7 +162,7 @@ final class WindowManager: ObservableObject {
             if enumerated.first(where: { $0.id == windowID })?.isOnVirtualScreen == onVirtual {
                 return true
             }
-            try? await Task.sleep(nanoseconds: 50_000_000)
+            try? await Task.sleep(nanoseconds: WindowTuning.placementPollIntervalNanos)
         }
         let enumerated = Self.enumerateWindows(virtualBounds: virtualBounds)
         windows = enumerated
@@ -192,7 +207,7 @@ final class WindowManager: ObservableObject {
             targetSize = customRect.size
         } else {
             // Fit window inside virtual display with a small margin if larger
-            let margin: CGFloat = 40
+            let margin = WindowTuning.virtualScreenMargin
             let targetWidth = min(window.frame.width, virtualBounds.width - margin * 2)
             let targetHeight = min(window.frame.height, virtualBounds.height - margin * 2)
             targetOrigin = CGPoint(
@@ -233,8 +248,8 @@ final class WindowManager: ObservableObject {
             targetFrame = savedFrame
         } else {
             let mainBounds = CGDisplayBounds(CGMainDisplayID())
-            let w = min(window.frame.width, mainBounds.width - 80)
-            let h = min(window.frame.height, mainBounds.height - 100)
+            let w = min(window.frame.width, mainBounds.width - WindowTuning.restoreHorizontalInset)
+            let h = min(window.frame.height, mainBounds.height - WindowTuning.restoreVerticalInset)
             targetFrame = CGRect(
                 x: mainBounds.minX + (mainBounds.width - w) / 2,
                 y: mainBounds.minY + (mainBounds.height - h) / 2,
@@ -304,10 +319,10 @@ final class WindowManager: ObservableObject {
     ) {
         pollTask?.cancel()
         pollTask = Task { @MainActor [weak self] in
-            for _ in 0..<15 {
+            for _ in 0..<WindowTuning.postMovePollAttempts {
                 guard !Task.isCancelled else { return }
                 self?.refreshWindows(virtualBounds: virtualBounds)
-                try? await Task.sleep(nanoseconds: 60_000_000)
+                try? await Task.sleep(nanoseconds: WindowTuning.postMovePollIntervalNanos)
                 guard !Task.isCancelled, let self else { return }
                 let settled = self.windows
                     .first(where: { $0.id == windowID })

@@ -7,6 +7,7 @@
 ## [Unreleased]
 
 ### 变更（Changed）
+- 将 `Core/WindowManager.swift` 与 `Automation/ChromeCloner.swift` 中散落的边距、轮询次数与间隔、Chrome 窗口尺寸区间等魔法数字收敛为具名常量（`WindowTuning`、`ChromeTuning`），数值与行为保持不变，便于集中调整。
 - 将 `Sources/AgentScreen/` 按职责重构为六层目录结构（`App`、`UI`、`Core`、`Automation`、`IPC`、`MCP`）。
 - 将原 `AgentScreenApp.swift` 拆分为 `App/AgentScreenApp.swift`、`App/AppCoordinator.swift` 与 `UI/MenuBarPopoverView.swift`。
 - 统一版本信息至根目录 `VERSION` 文件与 `App/AppInfo.swift`。
