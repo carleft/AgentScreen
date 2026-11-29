@@ -4,9 +4,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUNDLE_ID="local.antigravity.AgentScreen"
 APP_NAME="AgentScreen.app"
-SRC_APP="$ROOT/dist/$APP_NAME"
+LEGACY_DIST_APP="$ROOT/dist/$APP_NAME"
 INSTALL_DIR="${INSTALL_DIR:-/Applications}"
 AUTO_LAUNCH=1
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
 usage() {
     cat <<'EOF'
@@ -54,7 +55,9 @@ done
 
 TARGET_APP="$INSTALL_DIR/$APP_NAME"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
-SIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
+STAGE_DIR="$(mktemp -d -t agentscreen-stage)"
+trap 'rm -rf "$STAGE_DIR"' EXIT
+STAGE_APP="$STAGE_DIR/$APP_NAME"
 
 echo "==> [1/4] 检查并退出已运行的 AgentScreen GUI 实例..."
 if pgrep -f "/AgentScreen\.app/Contents/MacOS/AgentScreen$" >/dev/null 2>&1; then
@@ -70,7 +73,7 @@ if pgrep -f "/AgentScreen\.app/Contents/MacOS/AgentScreen$" >/dev/null 2>&1; the
 fi
 
 echo "==> [2/4] 编译并打包 AgentScreen v${VERSION}..."
-CODESIGN_IDENTITY="$SIGN_IDENTITY" "$ROOT/scripts/build_app.sh"
+"$ROOT/scripts/build_app.sh" --out "$STAGE_APP"
 
 echo "==> [3/4] 安装到 ${TARGET_APP}..."
 mkdir -p "$INSTALL_DIR"
@@ -79,7 +82,16 @@ if [ ! -w "$INSTALL_DIR" ]; then
     exit 1
 fi
 rm -rf "$TARGET_APP"
-ditto "$SRC_APP" "$TARGET_APP"
+ditto "$STAGE_APP" "$TARGET_APP"
+
+# 清理历史遗留的 dist/AgentScreen.app，避免系统同时存在两个同 Bundle ID 的应用
+if [ -e "$LEGACY_DIST_APP" ]; then
+    if [ -x "$LSREGISTER" ]; then
+        "$LSREGISTER" -u "$LEGACY_DIST_APP" >/dev/null 2>&1 || true
+    fi
+    rm -rf "$LEGACY_DIST_APP"
+    rmdir "$ROOT/dist" >/dev/null 2>&1 || true
+fi
 
 if [ "$AUTO_LAUNCH" -eq 1 ]; then
     echo "==> [4/4] 启动 ${TARGET_APP}..."
@@ -88,9 +100,14 @@ else
     echo "==> [4/4] 已跳过自动启动（--no-launch）"
 fi
 
+ACTUAL_SIGN="$(codesign -dvv "$TARGET_APP" 2>&1 | sed -n 's/^Authority=//p' | head -n 1 || true)"
+if [ -z "$ACTUAL_SIGN" ]; then
+    ACTUAL_SIGN="ad-hoc (-)"
+fi
+
 echo ""
-echo "安装完成: $TARGET_APP (v${VERSION}, 签名: ${SIGN_IDENTITY})"
+echo "安装完成: $TARGET_APP (v${VERSION}, 签名: ${ACTUAL_SIGN})"
 echo "MCP 命令路径: $TARGET_APP/Contents/MacOS/AgentScreen --mcp"
-if [ "$SIGN_IDENTITY" = "-" ]; then
-    echo "提示: 当前为 ad-hoc 签名，首次启动测试请在「系统设置 -> 隐私与安全性」重新授予辅助功能与屏幕录制权限。"
+if [ "$ACTUAL_SIGN" = "ad-hoc (-)" ]; then
+    echo "提示: 当前为 ad-hoc 签名，首次启动需重新授权；运行 ./scripts/setup_signing.sh 后即可在重装时保留权限。"
 fi

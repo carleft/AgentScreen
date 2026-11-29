@@ -5,13 +5,31 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 BUNDLE_ID="local.antigravity.AgentScreen"
 APP_DIR="$ROOT/dist/AgentScreen.app"
+CHECK_ONLY=0
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --check)
+            CHECK_ONLY=1
+            shift
+            ;;
+        --out)
+            if [ "$#" -lt 2 ]; then
+                echo "Error: --out requires a path argument" >&2
+                exit 1
+            fi
+            APP_DIR="$2"
+            shift 2
+            ;;
+        *)
+            echo "Error: unknown argument '$1'" >&2
+            exit 1
+            ;;
+    esac
+done
+
 CONTENTS="$APP_DIR/Contents"
 MACOS="$CONTENTS/MacOS"
-
-CHECK_ONLY=0
-if [ "${1:-}" = "--check" ]; then
-    CHECK_ONLY=1
-fi
 
 SWIFT_FILES=()
 while IFS= read -r file; do
@@ -83,7 +101,30 @@ cat > "$CONTENTS/Info.plist" <<PLIST
 </plist>
 PLIST
 
-SIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
+detect_signing_identity() {
+    if [ -n "${CODESIGN_IDENTITY:-}" ]; then
+        printf '%s\n' "$CODESIGN_IDENTITY"
+        return
+    fi
+
+    local identities
+    identities="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+    if printf '%s\n' "$identities" | grep -q '"AgentScreen Local Dev"'; then
+        printf '%s\n' "AgentScreen Local Dev"
+        return
+    fi
+
+    local apple_dev
+    apple_dev="$(printf '%s\n' "$identities" | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -n 1)"
+    if [ -n "$apple_dev" ]; then
+        printf '%s\n' "$apple_dev"
+        return
+    fi
+
+    printf '%s\n' "-"
+}
+
+SIGN_IDENTITY="$(detect_signing_identity)"
 codesign --force --deep --sign "$SIGN_IDENTITY" "$APP_DIR"
 
 # Ad-hoc signatures change CDHash on every rebuild; clear stale TCC entries
@@ -94,3 +135,6 @@ if [ "$SIGN_IDENTITY" = "-" ]; then
 fi
 
 echo "Built: $APP_DIR (v$VERSION, signed with: $SIGN_IDENTITY)"
+if [ "$SIGN_IDENTITY" = "-" ]; then
+    echo "Tip: ad-hoc 签名每次重编译都会重置 TCC 权限；运行 ./scripts/setup_signing.sh 创建本地开发证书即可持久保留授权。"
+fi
