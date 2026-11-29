@@ -2,23 +2,23 @@
 
 > **AgentScreen** is a native macOS menu bar app and MCP server that creates a separate virtual display (`CGVirtualDisplay`)
 > so AI agents can operate GUI apps without touching your physical screens.
-> Key features: move app windows onto the virtual display, read the Accessibility UI tree, inject keyboard/mouse input,
-> capture screenshots, live preview (menu bar thumbnail / floating PiP), and clone a Chrome profile into an isolated window.
-> It exposes 11 MCP tools over stdio JSON-RPC 2.0 (`--mcp`).
+> Key features: move app windows onto the virtual display, open apps directly on it, and live preview (menu bar thumbnail / floating PiP).
+> Clicking, typing and screenshots are left to computer-use.
+> It exposes 5 MCP tools over stdio JSON-RPC 2.0 (`--mcp`).
 > Requirements: Apple Silicon (arm64) only, macOS 14+. Build with Xcode Command Line Tools: `./scripts/build_app.sh`.
 
 面向 AI Agent 的原生 macOS 14+ 虚拟显示器管理工具与 MCP 服务器。
 
-AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 AI Agent 可以在虚拟屏内启动或接管应用、读取辅助功能（Accessibility）UI 树、注入键鼠输入并截取画面；同时你的物理屏幕完全不受干扰，还可以通过菜单栏缩略图或桌面置顶浮窗（PiP）实时监看 Agent 的操作。
+AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 AI Agent 可以把应用窗口放进虚拟屏中操作（点击、输入、截图由 computer-use 完成）；同时你的物理屏幕完全不受干扰，还可以通过菜单栏缩略图或桌面置顶浮窗（PiP）实时监看 Agent 的操作。
 
 ## 核心能力
 
 - **虚拟屏管理**：一键创建/销毁 1920×1080 HiDPI 虚拟显示器，自动避开 macOS Dock 方向安全排布。
 - **窗口迁移与还原**：将任意应用窗口移入虚拟屏，并在需要或关闭虚拟屏时自动还原回原始物理屏位置。
 - **实时预览**：基于 `ScreenCaptureKit` 提供菜单栏实时缩略图与桌面置顶浮窗预览。
-- **UI 自动化**：支持读取辅助功能 UI 树（`ax_read`）及限定在虚拟屏内的键鼠输入注入（`input_send`）。
-- **Chrome 隔离克隆**：自动发现本机 Chrome Profile，排除大体积缓存与锁文件后克隆到临时目录并在虚拟屏中独立启动。
-- **内置 MCP 服务器**：同一二进制加上 `--mcp` 参数即可通过 stdio JSON-RPC 2.0 暴露 11 个 MCP 工具。
+- **直接开窗**：`window_open` 可直接在虚拟屏里打开应用或网址，不激活应用、不打扰当前焦点。
+- **配合 computer-use**：`skills/agentscreen/SKILL.md` 指导 Agent 先把窗口放进虚拟屏、操作，需要你介入时再取回。
+- **内置 MCP 服务器**：同一二进制加上 `--mcp` 参数即可通过 stdio JSON-RPC 2.0 暴露 5 个 MCP 工具（`screen`、`window_move`、`window_open`、`status`、`preview`）。
 
 ## 环境要求
 
@@ -27,7 +27,7 @@ AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 A
 - 构建入口：以 `scripts/build_app.sh` 为准（直接调用 `swiftc`）。`Package.swift` 仅供 Xcode / SwiftPM 打开项目时参考，`swift build` 是否可用取决于本机工具链，不属于受支持的构建方式。
 - 系统权限（授予 GUI 应用）：
   - **辅助功能（Accessibility）**：用于移动窗口、读取 UI 树与发送键鼠事件。
-  - **屏幕录制（Screen Recording）**：用于菜单栏缩略图、桌面浮窗与 `screen_capture` 截图。
+  - **屏幕录制（Screen Recording）**：用于菜单栏缩略图与桌面浮窗。
 
 ## 安装
 
@@ -105,6 +105,25 @@ open dist/AgentScreen.app
 ```
 
 请确保 `AgentScreen.app` 已在菜单栏运行，以保持本地 Unix Socket（`/tmp/agentscreen.sock`）处于监听状态。
+
+## 安装 Agent Skill
+
+`skills/agentscreen/SKILL.md` 告诉 Agent 何时、如何使用 AgentScreen：先打开预览，把窗口放进虚拟屏，需要你介入时取回。
+
+1. 在你的 Agent 中配置 MCP 服务器，命令为 `/Applications/AgentScreen.app/Contents/MacOS/AgentScreen --mcp`。
+2. 用 [skills CLI](https://github.com/vercel-labs/skills) 安装 skill（需要 Node.js 22.20+）：
+
+```bash
+# 交互式选择要安装到的 Agent（项目级）
+npx skills add carleft/AgentScreen
+
+# 全局安装到指定 Agent，不再询问
+npx skills add carleft/AgentScreen --skill agentscreen -g -a codex -y
+```
+
+   `-a` 可换成 `claude-code`、`cursor` 等；用 `--list` 可只查看仓库里有哪些 skill。
+
+3. 重启 Agent 会话即可生效。
 
 ## 相关文档
 

@@ -34,13 +34,12 @@ Sources/AgentScreen/
 ├── App/          # 入口、AppInfo、AppCoordinator
 ├── UI/           # SwiftUI / AppKit 视图（不写业务逻辑）
 ├── Core/         # DisplayManager、WindowManager、截图
-├── Automation/   # 辅助功能输入、Chrome 克隆
 ├── IPC/          # Unix Socket 服务端与 DTO
 └── MCP/          # stdio JSON-RPC 桥接
 ```
 
 - `MCP` 只能依赖 `IPC` 与 `AppInfo`，不得导入 SwiftUI。
-- `Core` / `Automation` 不得反向依赖 `UI` 或 `MCP`。
+- `Core` 不得反向依赖 `UI` 或 `MCP`。
 - 单文件超过约 500 行时按层边界拆分。
 - 详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
@@ -68,7 +67,7 @@ Sources/AgentScreen/
 JSON
 ```
 
-应返回包含 11 个工具的 JSON-RPC 响应。可通过 `AGENTSCREEN_SOCKET` 覆盖 socket 路径。
+应返回包含 5 个工具的 JSON-RPC 响应。可通过 `AGENTSCREEN_SOCKET` 覆盖 socket 路径。
 
 ## 提交前自检清单
 

@@ -5,7 +5,6 @@ import Foundation
 
 final class IPCServer {
     private let coordinator: AppCoordinator
-    private let chromeCloner: ChromeCloner
     private let queue = DispatchQueue(label: "local.antigravity.AgentScreen.ipc", qos: .userInitiated)
     private var serverFD: Int32 = -1
     private var isRunning = false
@@ -13,7 +12,6 @@ final class IPCServer {
     @MainActor
     init(coordinator: AppCoordinator) {
         self.coordinator = coordinator
-        self.chromeCloner = ChromeCloner()
     }
 
     func start() {
@@ -81,9 +79,6 @@ final class IPCServer {
             serverFD = -1
         }
         unlink(IPCConfig.socketPath)
-        Task { @MainActor in
-            chromeCloner.cleanupAll()
-        }
     }
 
     private func acceptLoop() {
@@ -181,52 +176,33 @@ final class IPCServer {
     @MainActor
     private func execute(method: String, params: [String: AnyCodable]) async throws -> [String: Any] {
         switch method {
-        case "screen_status":
-            return displayStatusDict()
-
-        case "screen_create":
-            let width = Int32(params.int("width") ?? 1920)
-            let height = Int32(params.int("height") ?? 1080)
-            let hiDPI = params.bool("hiDPI") ?? true
-            if !coordinator.displayManager.isRunning {
-                coordinator.displayManager.createVirtualDisplay(width: width, height: height, hiDPI: hiDPI)
-                coordinator.refreshAll()
-            }
-            if let err = coordinator.displayManager.lastError {
-                throw NSError(domain: "AgentScreen.Display", code: 1, userInfo: [NSLocalizedDescriptionKey: err])
-            }
-            return displayStatusDict()
-
-        case "screen_destroy":
-            let restore = params.bool("restoreWindows") ?? true
-            var restoredCount = 0
-            if coordinator.displayManager.isRunning {
-                coordinator.refreshAll()
-                let onVirtual = coordinator.windowManager.windows.filter(\.isOnVirtualScreen)
-                if restore {
-                    restoredCount = onVirtual.count
-                    coordinator.stopVirtualScreen()
-                } else {
-                    coordinator.thumbnailCapture.stopPolling()
-                    coordinator.thumbnailCapture.clearThumbnail()
-                    coordinator.displayManager.destroyVirtualDisplay()
-                    coordinator.refreshAll()
+        case "screen":
+            let action = (params.string("action") ?? "").lowercased()
+            switch action {
+            case "start":
+                if !coordinator.displayManager.isRunning {
+                    coordinator.startVirtualScreen()
                 }
+                guard coordinator.displayManager.isRunning else {
+                    throw ipcError("AgentScreen.Display", 1, coordinator.displayManager.lastError ?? "Failed to start virtual screen")
+                }
+                return fullStatusDict(includeAll: false)
+            case "stop":
+                var restoredCount = 0
+                if coordinator.displayManager.isRunning {
+                    coordinator.refreshAll()
+                    restoredCount = coordinator.windowManager.windows.filter(\.isOnVirtualScreen).count
+                    coordinator.stopVirtualScreen()
+                }
+                var result = fullStatusDict(includeAll: false)
+                result["restoredCount"] = restoredCount
+                return result
+            default:
+                throw ipcError("AgentScreen.Display", 2, "Unknown action: \(action) (expected start or stop)")
             }
-            chromeCloner.cleanupAll()
-            return [
-                "running": false,
-                "restoredCount": restoredCount
-            ]
 
-        case "window_list":
-            let onlyVirtual = params.bool("onlyOnVirtualScreen") ?? false
-            coordinator.refreshAll()
-            let wins = coordinator.windowManager.windows.filter { !onlyVirtual || $0.isOnVirtualScreen }
-            return [
-                "windows": wins.map(windowDict),
-                "virtualDisplay": displayStatusDict()
-            ]
+        case "status":
+            return fullStatusDict(includeAll: params.bool("includeAll") ?? false)
 
         case "window_move":
             coordinator.refreshAll()
@@ -234,13 +210,16 @@ final class IPCServer {
             let appName = params.string("appName")
             let titleContains = params.string("titleContains")
             let target = (params.string("target") ?? "virtual").lowercased()
+            guard target == "virtual" || target == "physical" else {
+                throw ipcError("AgentScreen.Window", 4, "Unknown target: \(target) (expected virtual or physical)")
+            }
 
             guard let win = coordinator.windowManager.findWindow(
                 windowID: wid,
                 appName: appName,
                 titleContains: titleContains
             ) else {
-                throw NSError(domain: "AgentScreen.Window", code: 1, userInfo: [NSLocalizedDescriptionKey: "Matching window not found"])
+                throw windowNotFoundError()
             }
 
             if target == "physical" {
@@ -253,7 +232,7 @@ final class IPCServer {
                         : nil
                 )
                 if !placed {
-                    throw NSError(domain: "AgentScreen.Window", code: 3, userInfo: [NSLocalizedDescriptionKey: "Timed out waiting for window to return to the physical screen"])
+                    throw ipcError("AgentScreen.Window", 3, "Timed out waiting for window to return to the physical screen")
                 }
             } else {
                 if !coordinator.displayManager.isRunning {
@@ -275,24 +254,95 @@ final class IPCServer {
                     virtualBounds: coordinator.displayManager.virtualDisplayBounds
                 )
                 if !placed {
-                    throw NSError(domain: "AgentScreen.Window", code: 3, userInfo: [NSLocalizedDescriptionKey: "Timed out waiting for window to move onto the virtual screen"])
+                    throw ipcError("AgentScreen.Window", 3, "Timed out waiting for window to move onto the virtual screen")
                 }
             }
 
             if let err = coordinator.windowManager.lastError {
-                throw NSError(domain: "AgentScreen.Window", code: 2, userInfo: [NSLocalizedDescriptionKey: err])
+                throw ipcError("AgentScreen.Window", 2, err)
             }
             coordinator.refreshAll()
             let updated = coordinator.windowManager.windows.first(where: { $0.id == win.id }) ?? win
             return ["window": windowDict(updated)]
 
-        case "floating_preview":
+        case "window_open":
+            let bundleID = params.string("bundleID")
+            let app = params.string("app")
+            let urlString = params.string("url")
+            guard bundleID != nil || app != nil || urlString != nil else {
+                throw ipcError("AgentScreen.Window", 5, "Provide at least one of app, bundleID or url")
+            }
+            if !coordinator.displayManager.isRunning {
+                coordinator.startVirtualScreen()
+            }
+            guard coordinator.displayManager.isRunning else {
+                throw ipcError("AgentScreen.Window", 6, coordinator.displayManager.lastError ?? "Failed to start virtual screen")
+            }
+
+            coordinator.refreshAll()
+            let before = Set(coordinator.windowManager.windows.map(\.id))
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = false
+            let appURL = resolveAppURL(bundleID: bundleID, app: app)
+            var launchedPID: pid_t?
+
+            if let urlString {
+                guard let url = URL(string: urlString), url.scheme != nil else {
+                    throw ipcError("AgentScreen.Window", 7, "Invalid url: \(urlString)")
+                }
+                let running: NSRunningApplication
+                if let appURL {
+                    running = try await NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: config)
+                } else {
+                    running = try await NSWorkspace.shared.open(url, configuration: config)
+                }
+                launchedPID = running.processIdentifier
+            } else if let appURL {
+                let running = try await NSWorkspace.shared.openApplication(at: appURL, configuration: config)
+                launchedPID = running.processIdentifier
+            } else {
+                throw ipcError("AgentScreen.Window", 8, "Application not found: \(app ?? bundleID ?? "")")
+            }
+
+            var newWindow: ManagedWindow?
+            let deadline = Date().addingTimeInterval(8)
+            while Date() < deadline {
+                try await Task.sleep(nanoseconds: 300_000_000)
+                coordinator.refreshAll()
+                newWindow = coordinator.windowManager.windows.first {
+                    !before.contains($0.id) && (launchedPID == nil || $0.pid == launchedPID)
+                }
+                if newWindow != nil { break }
+            }
+            if newWindow == nil, let pid = launchedPID {
+                newWindow = coordinator.windowManager.windows.first { $0.pid == pid && !$0.isOnVirtualScreen }
+            }
+            guard let win = newWindow else {
+                throw ipcError("AgentScreen.Window", 9, "Opened, but no window appeared within 8s. Check Accessibility permission, or find the window with status(includeAll) and use window_move.")
+            }
+
+            if !win.isOnVirtualScreen {
+                coordinator.moveIntoVirtualScreen(win)
+                let placed = await coordinator.windowManager.waitForPlacement(
+                    windowID: win.id,
+                    onVirtual: true,
+                    virtualBounds: coordinator.displayManager.virtualDisplayBounds
+                )
+                if !placed {
+                    throw ipcError("AgentScreen.Window", 3, "Window opened but did not reach the virtual screen in time")
+                }
+            }
+            coordinator.refreshAll()
+            let updated = coordinator.windowManager.windows.first(where: { $0.id == win.id }) ?? win
+            return ["window": windowDict(updated)]
+
+        case "preview":
             let action = (params.string("action") ?? "toggle").lowercased()
             if !coordinator.displayManager.isRunning {
                 coordinator.startVirtualScreen()
             }
             guard coordinator.displayManager.isRunning else {
-                throw NSError(domain: "AgentScreen.FloatingPreview", code: 1, userInfo: [NSLocalizedDescriptionKey: coordinator.displayManager.lastError ?? "Failed to start virtual screen"])
+                throw ipcError("AgentScreen.FloatingPreview", 1, coordinator.displayManager.lastError ?? "Failed to start virtual screen")
             }
             let preview = coordinator.floatingPreview
             switch action {
@@ -303,7 +353,7 @@ final class IPCServer {
             case "toggle":
                 coordinator.toggleFloatingPreview()
             default:
-                throw NSError(domain: "AgentScreen.FloatingPreview", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unknown action: \(action) (expected open, close or toggle)"])
+                throw ipcError("AgentScreen.FloatingPreview", 2, "Unknown action: \(action) (expected open, close or toggle)")
             }
             return [
                 "visible": preview.isVisible,
@@ -311,138 +361,57 @@ final class IPCServer {
                 "virtualDisplay": displayStatusDict()
             ]
 
-        case "screen_capture":
-            guard let displayID = coordinator.displayManager.virtualDisplayID else {
-                throw NSError(domain: "AgentScreen.Capture", code: 1, userInfo: [NSLocalizedDescriptionKey: "Virtual screen is not running. Call screen_create first."])
-            }
-            let wid = params.int("windowID").map { CGWindowID($0) }
-            let maxW = params.int("maxWidth") ?? 1920
-            let maxH = params.int("maxHeight") ?? 1080
-            let format = params.string("format") ?? "jpeg"
-
-            let captured = try await coordinator.thumbnailCapture.captureImageData(
-                displayID: displayID,
-                windowID: wid,
-                maxWidth: maxW,
-                maxHeight: maxH,
-                format: format
-            )
-            let b = coordinator.displayManager.virtualDisplayBounds
-            return [
-                "data": captured.data.base64EncodedString(),
-                "mimeType": captured.mimeType,
-                "imageWidth": captured.width,
-                "imageHeight": captured.height,
-                "virtualBounds": [
-                    "x": Double(b.minX),
-                    "y": Double(b.minY),
-                    "width": Double(b.width),
-                    "height": Double(b.height)
-                ]
-            ]
-
-        case "ax_read":
-            coordinator.refreshAll()
-            let pid = params.int("pid").map { pid_t($0) }
-            let wid = params.int("windowID").map { CGWindowID($0) }
-            let appName = params.string("appName")
-            let maxDepth = params.int("maxDepth") ?? 4
-            let maxElements = params.int("maxElements") ?? 150
-
-            let res = try AXInputController.readAXTree(
-                pid: pid,
-                windowID: wid,
-                appName: appName,
-                windows: coordinator.windowManager.windows,
-                virtualBounds: coordinator.displayManager.isRunning ? coordinator.displayManager.virtualDisplayBounds : nil,
-                maxDepth: maxDepth,
-                maxElements: maxElements
-            )
-            let encoded = try JSONEncoder().encode(res.elements)
-            let elementsArray = (try? JSONSerialization.jsonObject(with: encoded) as? [Any]) ?? []
-            return [
-                "pid": Int(res.pid),
-                "windowID": res.windowID.map { Int($0) } as Any,
-                "appName": res.appName,
-                "count": res.elements.count,
-                "elements": elementsArray
-            ]
-
-        case "input_send":
-            coordinator.refreshAll()
-            guard let action = params.string("action") else {
-                throw NSError(domain: "AgentScreen.Input", code: 1, userInfo: [NSLocalizedDescriptionKey: "action is required"])
-            }
-            let message = try AXInputController.sendInput(
-                action: action,
-                pid: params.int("pid").map { pid_t($0) },
-                windowID: params.int("windowID").map { CGWindowID($0) },
-                appName: params.string("appName"),
-                windows: coordinator.windowManager.windows,
-                virtualBounds: coordinator.displayManager.isRunning ? coordinator.displayManager.virtualDisplayBounds : nil,
-                x: params.double("x"),
-                y: params.double("y"),
-                deltaX: params.double("deltaX"),
-                deltaY: params.double("deltaY"),
-                text: params.string("text"),
-                key: params.string("key"),
-                modifiers: params.stringArray("modifiers"),
-                elementPath: params.string("elementPath"),
-                elementIdentifier: params.string("elementIdentifier")
-            )
-            return ["ok": true, "message": message]
-
-        case "chrome_profiles":
-            let profiles = chromeCloner.listProfiles()
-            return [
-                "profiles": profiles.map { p in
-                    [
-                        "directory": p.directory,
-                        "name": p.name,
-                        "email": p.email as Any
-                    ]
-                }
-            ]
-
-        case "chrome_launch":
-            if !coordinator.displayManager.isRunning {
-                coordinator.startVirtualScreen()
-            }
-            guard coordinator.displayManager.isRunning else {
-                throw NSError(domain: "AgentScreen.Chrome", code: 1, userInfo: [NSLocalizedDescriptionKey: coordinator.displayManager.lastError ?? "Failed to start virtual screen"])
-            }
-            let profile = params.string("profile") ?? "Default"
-            let url = params.string("url")
-            let launched = try await chromeCloner.launchClonedChrome(
-                profile: profile,
-                url: url,
-                virtualBounds: coordinator.displayManager.virtualDisplayBounds,
-                windowManager: coordinator.windowManager
-            )
-            var window = launched.window
-            if let win = window, !win.isOnVirtualScreen {
-                coordinator.moveIntoVirtualScreen(win, customRect: launched.targetRect)
-                let placed = await coordinator.windowManager.waitForPlacement(
-                    windowID: win.id,
-                    onVirtual: true,
-                    virtualBounds: coordinator.displayManager.virtualDisplayBounds
-                )
-                if !placed {
-                    throw NSError(domain: "AgentScreen.Chrome", code: 2, userInfo: [NSLocalizedDescriptionKey: "Chrome launched but its window did not reach the virtual screen in time"])
-                }
-                coordinator.refreshAll()
-                window = coordinator.windowManager.windows.first(where: { $0.id == win.id }) ?? win
-            }
-            return [
-                "pid": Int(launched.pid),
-                "profile": profile,
-                "userDataDir": launched.userDataDir,
-                "window": window.map(windowDict) as Any
-            ]
-
         default:
             throw NSError(domain: "AgentScreen.IPC", code: -32601, userInfo: [NSLocalizedDescriptionKey: "Unknown method: \(method)"])
         }
+    }
+
+    @MainActor
+    private func fullStatusDict(includeAll: Bool) -> [String: Any] {
+        var dict = displayStatusDict()
+        let running = coordinator.displayManager.isRunning
+        if running || includeAll {
+            coordinator.refreshAll()
+        }
+        let windows = coordinator.windowManager.windows
+        dict["previewVisible"] = coordinator.floatingPreview.isVisible
+        dict["parkedWindows"] = running ? windows.filter(\.isOnVirtualScreen).map(windowDict) : [[String: Any]]()
+        if includeAll {
+            dict["allWindows"] = windows.map(windowDict)
+        }
+        return dict
+    }
+
+    @MainActor
+    private func windowNotFoundError() -> NSError {
+        let list = coordinator.windowManager.windows.prefix(15)
+            .map { "\($0.appName) | \($0.title) (windowID \($0.id))" }
+            .joined(separator: "; ")
+        return ipcError("AgentScreen.Window", 1, "Matching window not found. Available windows: \(list)")
+    }
+
+    private func ipcError(_ domain: String, _ code: Int, _ message: String) -> NSError {
+        NSError(domain: domain, code: code, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+
+    private func resolveAppURL(bundleID: String?, app: String?) -> URL? {
+        if let bundleID,
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            return url
+        }
+        guard let app else { return nil }
+        if let running = NSWorkspace.shared.runningApplications.first(where: {
+            $0.localizedName?.localizedCaseInsensitiveCompare(app) == .orderedSame
+        }), let url = running.bundleURL {
+            return url
+        }
+        for dir in ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/Applications/Utilities"] {
+            let path = "\(dir)/\(app).app"
+            if FileManager.default.fileExists(atPath: path) {
+                return URL(fileURLWithPath: path)
+            }
+        }
+        return nil
     }
 
     @MainActor

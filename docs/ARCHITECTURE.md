@@ -11,7 +11,6 @@ flowchart LR
     Server --> Coord["AppCoordinator (@MainActor)"]
     UI["MenuBarPopoverView 与\nFloatingPreviewWindow"] --> Coord
     Coord --> Core["Core\nDisplayManager / WindowManager / ScreenThumbnailCapture"]
-    Server --> Auto["Automation\nAXInputController / ChromeCloner"]
 ```
 
 ## 模块分层
@@ -21,7 +20,6 @@ flowchart LR
 | **App** | `Sources/AgentScreen/App/` | `EntryPoint.swift`、`AppInfo.swift`、`AgentScreenApp.swift`、`AppCoordinator.swift` | 进程入口路由（`--mcp` 与 SwiftUI 应用）、应用元信息、生命周期管理与 `@MainActor` 核心协调器。 |
 | **UI** | `Sources/AgentScreen/UI/` | `MenuBarPopoverView.swift`、`FloatingPreviewWindow.swift` | 菜单栏弹出界面与桌面置顶浮窗（PiP）预览面板。 |
 | **Core** | `Sources/AgentScreen/Core/` | `DisplayManager.swift`、`WindowManager.swift`、`ScreenThumbnailCapture.swift` | 虚拟显示器生命周期（`CGVirtualDisplay`）、窗口发现与迁移（`CGWindowList` + `AXUIElement`）、实时截屏与缩略图（`ScreenCaptureKit`）。 |
-| **Automation** | `Sources/AgentScreen/Automation/` | `AXInputController.swift`、`ChromeCloner.swift` | 辅助功能 UI 树读取、模拟键鼠事件注入（`CGEvent`）、Chrome Profile 隔离克隆与启动。 |
 | **IPC** | `Sources/AgentScreen/IPC/` | `IPCProtocol.swift`、`IPCServer.swift` | 本地 Unix Domain Socket 传输（权限 `0600`）、换行分隔 JSON 请求/响应协议、DTO 定义与方法分发。 |
 | **MCP** | `Sources/AgentScreen/MCP/` | `MCPBridge.swift` | MCP `2024-11-05` stdio JSON-RPC 服务端、工具 Schema 定义与 `IPCClient`。 |
 
@@ -29,26 +27,22 @@ flowchart LR
 
 1. `MCP` 层只依赖 `IPCProtocol` / `IPCConfig` 与 `AppInfo`，不实例化任何 GUI 或 `Core` 对象。
 2. `UI` 层依赖 `AppCoordinator`，并观察 `Core` 管理器上的 `@Published` 状态。
-3. `Core` 与 `Automation` 层独立于 `UI` 和 `MCP`。
-4. `IPCServer` 负责把外部 IPC 请求桥接到 `AppCoordinator`、`Core` 与 `Automation`。
+3. `Core` 层独立于 `UI` 和 `MCP`。
+4. `IPCServer` 负责把外部 IPC 请求桥接到 `AppCoordinator` 与 `Core`。
 
 ## MCP 工具清单
 
-`--mcp` 桥接进程通过 `tools/list` 与 `tools/call` 暴露 11 个工具：
+`--mcp` 桥接进程通过 `tools/list` 与 `tools/call` 暴露 5 个工具。点击、输入、截图不在其中，由 computer-use 完成：
 
 | 工具名 | 处理层 | 功能说明 |
 | :--- | :--- | :--- |
-| `screen_status` | `DisplayManager` | 查询虚拟屏运行状态、Display ID、边界坐标与 Dock 方向 |
-| `screen_create` | `AppCoordinator` / `DisplayManager` | 创建虚拟显示器（支持 `width`、`height`、`hiDPI`） |
-| `screen_destroy` | `AppCoordinator` / `DisplayManager` | 还原虚拟屏上的窗口并销毁虚拟显示器 |
-| `window_list` | `WindowManager` | 列出当前可见应用窗口及其是否位于虚拟屏中 |
-| `window_move` | `WindowManager` | 将指定窗口移入或拿回虚拟屏（支持自定义位置尺寸） |
-| `floating_preview` | `AppCoordinator` / `FloatingPreviewController` | 打开、关闭或切换桌面置顶浮窗预览 |
-| `screen_capture` | `ScreenCaptureKit`（经由 `IPCServer`） | 截取虚拟屏画面（以 MCP 图片内容 + 元数据返回） |
-| `ax_read` | `AXInputController` | 读取指定窗口或应用的辅助功能 UI 树 |
-| `input_send` | `AXInputController` | 注入点击、移动、拖拽、滚动、文本输入或快捷键事件 |
-| `chrome_profiles` | `ChromeCloner` | 列出本机 Google Chrome Profile 列表 |
-| `chrome_launch` | `ChromeCloner` + `WindowManager` | 克隆指定 Chrome Profile 并在虚拟屏中独立启动 |
+| `screen` | `AppCoordinator` / `DisplayManager` | `action=start` 启动虚拟屏；`action=stop` 先把所有停放的窗口还原到原位置，再销毁虚拟屏 |
+| `window_move` | `WindowManager` | 将已有窗口移入虚拟屏（记住原位置）或移回物理屏（`target`）；匹配失败时返回可用窗口列表 |
+| `window_open` | `IPCServer` + `WindowManager` | 不激活地打开应用或 URL，并把新窗口直接放到虚拟屏 |
+| `status` | `DisplayManager` / `WindowManager` | 虚拟屏是否运行、预览是否可见、停放的窗口；`includeAll` 时列出全部窗口 |
+| `preview` | `AppCoordinator` / `FloatingPreviewController` | 打开、关闭或切换桌面置顶浮窗预览 |
+
+配套的 Agent skill 位于 `skills/agentscreen/SKILL.md`，指导 Agent 默认打开预览、放入窗口、需要用户介入时取回。
 
 ## macOS 底层约束
 

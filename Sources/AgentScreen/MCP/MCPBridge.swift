@@ -93,29 +93,6 @@ enum MCPBridge {
         do {
             let ipcResult = try IPCClient.call(method: name, params: arguments)
 
-            if name == "screen_capture",
-               let dict = ipcResult as? [String: Any],
-               let base64 = dict["data"] as? String,
-               let mimeType = dict["mimeType"] as? String {
-                var meta = dict
-                meta.removeValue(forKey: "data")
-                let metaJSON = prettyJSON(meta)
-                return [
-                    "content": [
-                        [
-                            "type": "image",
-                            "data": base64,
-                            "mimeType": mimeType
-                        ],
-                        [
-                            "type": "text",
-                            "text": metaJSON
-                        ]
-                    ],
-                    "isError": false
-                ]
-            }
-
             return [
                 "content": [
                     [
@@ -171,146 +148,62 @@ enum MCPBridge {
     private static func toolDefinitions() -> [[String: Any]] {
         [
             [
-                "name": "screen_status",
-                "description": "Get the current AgentScreen virtual display status, displayID, bounds, and Dock orientation.",
+                "name": "screen",
+                "description": "Start or stop the AgentScreen virtual display. 'stop' first moves every parked window back to its original position on the physical screen.",
                 "inputSchema": [
                     "type": "object",
-                    "properties": [String: Any]()
-                ]
-            ],
-            [
-                "name": "screen_create",
-                "description": "Create the Dock-aware virtual display (placed safely opposite the user's Dock, e.g. at (-1920, 0) for right-pinned Dock). No-op if already running.",
-                "inputSchema": [
-                    "type": "object",
+                    "required": ["action"],
                     "properties": [
-                        "width": ["type": "integer", "description": "Logical width (default 1920)"],
-                        "height": ["type": "integer", "description": "Logical height (default 1080)"],
-                        "hiDPI": ["type": "boolean", "description": "Enable HiDPI/Retina mode (default true)"]
-                    ]
-                ]
-            ],
-            [
-                "name": "screen_destroy",
-                "description": "Destroy the virtual display, optionally restoring all windows back to the physical screen and cleaning up cloned Chrome instances.",
-                "inputSchema": [
-                    "type": "object",
-                    "properties": [
-                        "restoreWindows": ["type": "boolean", "description": "Restore windows on the virtual screen back to physical screen (default true)"]
-                    ]
-                ]
-            ],
-            [
-                "name": "window_list",
-                "description": "List on-screen application windows with windowID, pid, appName, title, frame, and whether they are currently on the virtual screen.",
-                "inputSchema": [
-                    "type": "object",
-                    "properties": [
-                        "onlyOnVirtualScreen": ["type": "boolean", "description": "Only return windows currently on the virtual screen (default false)"]
+                        "action": ["type": "string", "enum": ["start", "stop"], "description": "start or stop the virtual display"]
                     ]
                 ]
             ],
             [
                 "name": "window_move",
-                "description": "Move a window to the virtual screen (target='virtual') or restore it back to the physical screen (target='physical'). Identify the window by windowID or appName/titleContains.",
+                "description": "Move an existing window into the virtual screen (target='virtual', starts the screen if needed and remembers the original position) or back out to its original physical-screen position (target='physical'). Identify the window by windowID, or appName and/or titleContains (substring match). On no match the error lists available windows.",
                 "inputSchema": [
                     "type": "object",
                     "properties": [
+                        "target": ["type": "string", "enum": ["virtual", "physical"], "description": "Destination (default 'virtual')"],
                         "windowID": ["type": "integer", "description": "CGWindowID of the window"],
-                        "appName": ["type": "string", "description": "Substring match on application name"],
+                        "appName": ["type": "string", "description": "Substring match on the application's display name (may be localized)"],
                         "titleContains": ["type": "string", "description": "Substring match on window title"],
-                        "target": ["type": "string", "enum": ["virtual", "physical"], "description": "Destination screen (default 'virtual')"],
-                        "x": ["type": "number", "description": "Optional virtual-screen-relative X coordinate"],
-                        "y": ["type": "number", "description": "Optional virtual-screen-relative Y coordinate"],
-                        "width": ["type": "number", "description": "Optional target width"],
-                        "height": ["type": "number", "description": "Optional target height"]
+                        "x": ["type": "number", "description": "Optional global X of the window when moving to virtual (needs y, width, height)"],
+                        "y": ["type": "number", "description": "Optional global Y"],
+                        "width": ["type": "number", "description": "Optional width"],
+                        "height": ["type": "number", "description": "Optional height"]
                     ]
                 ]
             ],
             [
-                "name": "floating_preview",
-                "description": "Open, close or toggle the always-on-top desktop preview window (PiP) that live-mirrors the virtual display on the physical screen. Creates the virtual display first if needed.",
+                "name": "window_open",
+                "description": "Open an app or URL without activating it and place its new window directly on the virtual screen (starts the screen if needed). Provide app (name), bundleID, or url; a url may be combined with app/bundleID to choose the browser. Returns the window including windowID.",
                 "inputSchema": [
                     "type": "object",
                     "properties": [
-                        "action": ["type": "string", "enum": ["open", "close", "toggle"], "description": "Preview window action (default 'toggle')"]
+                        "app": ["type": "string", "description": "Application name, e.g. 'TextEdit' or its localized name"],
+                        "bundleID": ["type": "string", "description": "Bundle identifier, e.g. 'com.apple.TextEdit'"],
+                        "url": ["type": "string", "description": "URL to open (opens in the default browser unless app/bundleID is given)"]
                     ]
                 ]
             ],
             [
-                "name": "screen_capture",
-                "description": "Capture a screenshot of the virtual display (or a specific windowID) using ScreenCaptureKit and return it as an image plus virtualBounds metadata.",
+                "name": "status",
+                "description": "Report whether the virtual screen is running (displayID, bounds), whether the preview is visible, and which windows are parked on the virtual screen. Set includeAll to also list every window (to find windowIDs).",
                 "inputSchema": [
                     "type": "object",
                     "properties": [
-                        "windowID": ["type": "integer", "description": "Optional CGWindowID to capture a single window instead of the full virtual display"],
-                        "maxWidth": ["type": "integer", "description": "Max image width in pixels (default 1920)"],
-                        "maxHeight": ["type": "integer", "description": "Max image height in pixels (default 1080)"],
-                        "format": ["type": "string", "enum": ["jpeg", "png"], "description": "Image format (default 'jpeg')"]
+                        "includeAll": ["type": "boolean", "description": "Also return allWindows (default false)"]
                     ]
                 ]
             ],
             [
-                "name": "ax_read",
-                "description": "Read the Accessibility (AX) UI element tree of a window on the virtual screen, returning roles, titles, values, identifiers, and virtual-screen-relative frames.",
+                "name": "preview",
+                "description": "Open, close or toggle the always-on-top floating preview (PiP) that live-mirrors the virtual screen, so the user can watch the agent work. Starts the virtual screen if needed.",
                 "inputSchema": [
                     "type": "object",
                     "properties": [
-                        "pid": ["type": "integer", "description": "Target process ID"],
-                        "windowID": ["type": "integer", "description": "Target CGWindowID"],
-                        "appName": ["type": "string", "description": "Target application name"],
-                        "maxDepth": ["type": "integer", "description": "Max AX tree depth (default 4, max 10)"],
-                        "maxElements": ["type": "integer", "description": "Max elements to return (default 150, max 500)"]
-                    ]
-                ]
-            ],
-            [
-                "name": "input_send",
-                "description": "Send background input to an app/window on the virtual screen via CGEventPostToPid or Accessibility actions without stealing main-screen focus or moving the physical cursor. Coordinates (x, y) are relative to the virtual screen top-left (0..width, 0..height).",
-                "inputSchema": [
-                    "type": "object",
-                    "required": ["action"],
-                    "properties": [
-                        "action": [
-                            "type": "string",
-                            "enum": ["click", "double_click", "right_click", "move", "scroll", "type", "key", "ax_press", "ax_set_value"],
-                            "description": "Input action type"
-                        ],
-                        "pid": ["type": "integer", "description": "Target PID (auto-resolved from virtual screen if omitted)"],
-                        "windowID": ["type": "integer", "description": "Target CGWindowID"],
-                        "appName": ["type": "string", "description": "Target application name"],
-                        "x": ["type": "number", "description": "Virtual-screen-relative X coordinate"],
-                        "y": ["type": "number", "description": "Virtual-screen-relative Y coordinate"],
-                        "deltaX": ["type": "number", "description": "Horizontal scroll delta in lines"],
-                        "deltaY": ["type": "number", "description": "Vertical scroll delta in lines (negative scrolls down)"],
-                        "text": ["type": "string", "description": "Text to type or set via ax_set_value"],
-                        "key": ["type": "string", "description": "Key name for 'key' action (e.g. return, tab, escape, backspace, space, up, down, left, right, a-z, 0-9)"],
-                        "modifiers": [
-                            "type": "array",
-                            "items": ["type": "string"],
-                            "description": "Modifier keys: cmd, ctrl, alt, shift"
-                        ],
-                        "elementPath": ["type": "string", "description": "AX path from ax_read (e.g. '0.2.1') for ax_press / ax_set_value"],
-                        "elementIdentifier": ["type": "string", "description": "AX identifier for ax_press / ax_set_value"]
-                    ]
-                ]
-            ],
-            [
-                "name": "chrome_profiles",
-                "description": "List available Google Chrome profiles (directory, display name, email) from the user's Chrome Local State for snapshot cloning.",
-                "inputSchema": [
-                    "type": "object",
-                    "properties": [String: Any]()
-                ]
-            ],
-            [
-                "name": "chrome_launch",
-                "description": "Clone a Chrome profile's login state (cookies/storage/preferences, excluding heavy caches) into an isolated temporary --user-data-dir and launch it directly on the virtual screen without disturbing the user's main Chrome windows.",
-                "inputSchema": [
-                    "type": "object",
-                    "properties": [
-                        "profile": ["type": "string", "description": "Chrome profile directory name (e.g. 'Default', 'Profile 1'). Default: 'Default'"],
-                        "url": ["type": "string", "description": "Optional initial URL to open"]
+                        "action": ["type": "string", "enum": ["open", "close", "toggle"], "description": "Default 'toggle'"]
                     ]
                 ]
             ]
