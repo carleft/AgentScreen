@@ -17,6 +17,7 @@ AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 A
 
 - macOS 14.0+（Apple Silicon `arm64`）
 - Xcode Command Line Tools（`swiftc`）
+- 构建入口：以 `scripts/build_app.sh` 为准（直接调用 `swiftc`）。`Package.swift` 仅供 Xcode / SwiftPM 打开项目时参考，`swift build` 是否可用取决于本机工具链，不属于受支持的构建方式。
 - 系统权限（授予 GUI 应用）：
   - **辅助功能（Accessibility）**：用于移动窗口、读取 UI 树与发送键鼠事件。
   - **屏幕录制（Screen Recording）**：用于菜单栏缩略图、桌面浮窗与 `screen_capture` 截图。

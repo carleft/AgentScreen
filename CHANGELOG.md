@@ -37,6 +37,7 @@
 - 优化 `UI/MenuBarPopoverView.swift` 的弹窗布局与视觉样式：修复缩略图与窗口列表在 `MenuBarExtra` 中的尺寸塌陷问题，新增状态徽章、分组卡片列表、悬停反馈与底部状态栏。
 
 ### 修复（Fixed）
+- 补齐 `Package.swift` 中缺失的 SwiftUI 链接声明，使其与 `scripts/build_app.sh` 的框架列表一致；并在 README 明确受支持的构建入口是 `scripts/build_app.sh`。
 - 修复 `window_move` 与 `chrome_launch` 在窗口迁移超时后仍返回成功的问题：`IPCServer` 现在检查 `WindowManager.waitForPlacement` 的返回值，未在 1.5 秒内就位时返回明确错误；`WindowManager.schedulePostMovePolling` 超时后不再调用 `onSettled`，调用方不会把「放弃」当成「已就位」。
 - 修复 `scripts/setup_signing.sh` 创建本地开发证书后未清理此前 ad-hoc 签名残留的 TCC 记录，导致系统设置开关无法匹配新签名的问题。
 - 修复 `Core/ScreenThumbnailCapture.swift` 中 `refreshPermission()` 可能将已通过 `ScreenCaptureKit` 验证的屏幕录制权限覆盖回 `false` 的问题。

@@ -14,6 +14,7 @@ let package = Package(
             name: "AgentScreen",
             linkerSettings: [
                 .linkedFramework("AppKit"),
+                .linkedFramework("SwiftUI"),
                 .linkedFramework("CoreGraphics"),
                 .linkedFramework("CoreMedia"),
                 .linkedFramework("QuartzCore"),
