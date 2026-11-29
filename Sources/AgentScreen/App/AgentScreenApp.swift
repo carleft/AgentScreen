@@ -33,8 +33,16 @@ struct AgentScreenApp: App {
                 coordinator.onPopoverDisappear()
             }
         } label: {
-            Image(systemName: coordinator.displayManager.isRunning ? "rectangle.on.rectangle.fill" : "rectangle.on.rectangle")
+            MenuBarLabel(displayManager: coordinator.displayManager)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+private struct MenuBarLabel: View {
+    @ObservedObject var displayManager: DisplayManager
+
+    var body: some View {
+        Image(systemName: displayManager.isRunning ? "rectangle.on.rectangle.fill" : "rectangle.on.rectangle")
     }
 }

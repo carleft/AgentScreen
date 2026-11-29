@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### 修复（Fixed）
+- 修复菜单栏图标样式不随虚拟屏开关更新的问题：图标 label 现在直接观察 `DisplayManager`。
+
 ## [0.1.0] - 2026-11-29
 
 ### 变更（Changed）
