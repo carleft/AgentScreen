@@ -6,9 +6,6 @@
 
 ## [Unreleased]
 
-### 变更（Changed）
-- `scripts/build_app.sh` 在 ad-hoc 签名下默认不再执行 `tccutil reset`，避免误清用户已授予的权限；仅在显式传入 `--reset-tcc` 时重置，并保留重装后可能需要重新授权的提示。
-
 ## [0.1.0] - 2026-11-29
 
 ### 变更（Changed）
@@ -41,6 +38,7 @@
 - 将 `UI/MenuBarPopoverView.swift` 中的窗口分组、权限行、窗口行、悬停按钮与弹窗宿主窗口观察器等辅助视图拆到 `UI/MenuBarPopoverComponents.swift`，主视图文件降到 500 行以内以符合 AGENTS.md 的单文件约束；仅移动代码并放宽 `private` 访问级别，行为不变。
 - 将 `Automation/AXInputController.swift` 中的鼠标点击、Unicode 文本与按键事件投递逻辑拆到 `Automation/AXInputEvents.swift`（`AXInputController` 的扩展），使 AX 树读取与事件注入分属两个文件，并让单文件回到 500 行以内；仅移动代码，行为不变。
 - 将 `UI/FloatingPreviewWindow.swift` 中的 `ScreenCaptureKit` 流控制器与可交互视频视图（鼠标/键盘转发）拆到 `UI/FloatingPreviewVideo.swift`，浮窗控制器与视频管线分文件维护，单文件回到 500 行以内；仅移动代码，行为不变。
+- `scripts/build_app.sh` 在 ad-hoc 签名下默认不再执行 `tccutil reset`，避免误清用户已授予的权限；仅在显式传入 `--reset-tcc` 时重置，并保留重装后可能需要重新授权的提示。
 
 ### 修复（Fixed）
 - 修复 `Automation/AXInputController.swift` 读取 AX 元素位置与尺寸时对返回值使用 `as!` 强制转换的问题：先校验 `CFGetTypeID` 再转换，类型不符时返回 `nil` 而不是崩溃，符合 AGENTS.md 对 AX 属性禁止强制解包的约束。
