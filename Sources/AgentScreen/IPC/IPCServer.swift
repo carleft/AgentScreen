@@ -245,13 +245,16 @@ final class IPCServer {
 
             if target == "physical" {
                 coordinator.takeBackFromVirtualScreen(win)
-                await coordinator.windowManager.waitForPlacement(
+                let placed = await coordinator.windowManager.waitForPlacement(
                     windowID: win.id,
                     onVirtual: false,
                     virtualBounds: coordinator.displayManager.isRunning
                         ? coordinator.displayManager.virtualDisplayBounds
                         : nil
                 )
+                if !placed {
+                    throw NSError(domain: "AgentScreen.Window", code: 3, userInfo: [NSLocalizedDescriptionKey: "Timed out waiting for window to return to the physical screen"])
+                }
             } else {
                 if !coordinator.displayManager.isRunning {
                     coordinator.startVirtualScreen()
@@ -266,11 +269,14 @@ final class IPCServer {
                     return nil
                 }()
                 coordinator.moveIntoVirtualScreen(win, customRect: customRect)
-                await coordinator.windowManager.waitForPlacement(
+                let placed = await coordinator.windowManager.waitForPlacement(
                     windowID: win.id,
                     onVirtual: true,
                     virtualBounds: coordinator.displayManager.virtualDisplayBounds
                 )
+                if !placed {
+                    throw NSError(domain: "AgentScreen.Window", code: 3, userInfo: [NSLocalizedDescriptionKey: "Timed out waiting for window to move onto the virtual screen"])
+                }
             }
 
             if let err = coordinator.windowManager.lastError {
@@ -416,11 +422,14 @@ final class IPCServer {
             var window = launched.window
             if let win = window, !win.isOnVirtualScreen {
                 coordinator.moveIntoVirtualScreen(win, customRect: launched.targetRect)
-                await coordinator.windowManager.waitForPlacement(
+                let placed = await coordinator.windowManager.waitForPlacement(
                     windowID: win.id,
                     onVirtual: true,
                     virtualBounds: coordinator.displayManager.virtualDisplayBounds
                 )
+                if !placed {
+                    throw NSError(domain: "AgentScreen.Chrome", code: 2, userInfo: [NSLocalizedDescriptionKey: "Chrome launched but its window did not reach the virtual screen in time"])
+                }
                 coordinator.refreshAll()
                 window = coordinator.windowManager.windows.first(where: { $0.id == win.id }) ?? win
             }

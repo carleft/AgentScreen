@@ -317,7 +317,6 @@ final class WindowManager: ObservableObject {
                     return
                 }
             }
-            onSettled?()
         }
     }
 
