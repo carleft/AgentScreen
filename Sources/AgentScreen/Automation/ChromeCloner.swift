@@ -63,7 +63,7 @@ final class ChromeCloner {
         url: String? = nil,
         virtualBounds: CGRect,
         windowManager: WindowManager
-    ) async throws -> (pid: pid_t, window: ManagedWindow?, userDataDir: String) {
+    ) async throws -> (pid: pid_t, window: ManagedWindow?, userDataDir: String, targetRect: CGRect) {
         let fm = FileManager.default
         guard fm.fileExists(atPath: Self.chromeExecutable) else {
             throw NSError(domain: "AgentScreen.Chrome", code: 1, userInfo: [NSLocalizedDescriptionKey: "Google Chrome not found at \(Self.chromeExecutable)"])
@@ -134,16 +134,8 @@ final class ChromeCloner {
             }
         }
 
-        if let win = foundWin, !win.isOnVirtualScreen {
-            windowManager.moveToVirtualScreen(
-                win,
-                virtualBounds: virtualBounds,
-                customRect: CGRect(x: 40, y: 40, width: CGFloat(targetW), height: CGFloat(targetH))
-            )
-            foundWin = windowManager.windows.first(where: { $0.id == win.id }) ?? win
-        }
-
-        return (pid, foundWin, tempRoot.path)
+        let targetRect = CGRect(x: 40, y: 40, width: CGFloat(targetW), height: CGFloat(targetH))
+        return (pid, foundWin, tempRoot.path, targetRect)
     }
 
     func cleanupAll() {

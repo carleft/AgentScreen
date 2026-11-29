@@ -18,6 +18,15 @@
 - 将桌面浮窗改为无边框、不可交互的虚拟屏实时预览，并支持直接拖动窗口背景移动及调整窗口大小。
 - 优化桌面浮窗为画中画风格：提供小、中、大三档尺寸，悬停显示尺寸切换与关闭控件，并增加轻量圆角描边。
 - 精简桌面浮窗控件为左上角关闭按钮，改用白色圆角描边与固定初始尺寸，并支持双击放大/还原。
+- 窗口卡片点击保持单一行为：激活目标应用 → 置顶指定窗口 → 焦点还回弹窗，不做「是否已置顶」之类的分支判断，保证置前行为可预期。
+- 修复快速连续点击窗口卡片时偶发「点不过去」：新点击会作废旧的在途请求（`pendingRaise` 先清空），避免迟到的旧激活抢走焦点；同时若收到非当前请求的激活通知且距上次点击不足 1.5 秒，会重新把焦点还给弹窗（`focus.reclaim`）。
+- 恢复窗口卡片「置前但不抢焦点」的行为：`Core/WindowManager.swift` 拆出 `activateOwningApp` 与 `raiseWindow` 两个动作，`AppCoordinator` 在激活目标应用后监听 `NSWorkspace.didActivateApplicationNotification`，目标应用一成为前台就立即 raise 指定窗口，并无条件 `NSApp.activate` + `popover.makeKey()` 把焦点交还弹窗（不能根据 `NSApp.isActive` 判断，激活过渡期该值仍是旧的，会导致弹窗十几毫秒后再次丢 key）；全程不使用定时器或轮询，与「移入 / 拿回」的纯位置迁移路径相互独立。
+- 修复窗口「移入 / 拿回」时菜单栏在三块屏之间来回迁移造成的整屏闪烁与菜单意外关闭：实测 macOS 只在**前台应用的 key window** 换屏时才把活动显示器（连同各屏菜单栏）迁到那块屏幕。现在 `AppCoordinator.leaveFrontRoleIfNeeded` 仅在被移动窗口的应用恰好是前台应用时，先激活 AgentScreen 让它退到后台再迁移；后台应用的窗口迁移完全不触碰焦点。`WindowManager.restoreFromVirtualScreen` 移除 `focus` 参数，只负责把窗口移回物理屏。
+- 统一 `window_move` 的 IPC 与菜单栏两条路径：`IPCServer` 之前直接调用 `WindowManager`，绕过了 `AppCoordinator` 的迁移逻辑，导致 MCP 路径仍会把菜单栏拖进虚拟屏。现在两条路径都走 `AppCoordinator.moveIntoVirtualScreen` / `takeBackFromVirtualScreen`。
+- 统一 `chrome_launch` 的窗口置放路径：`ChromeCloner` 只负责启动与定位新窗口，把窗口移入虚拟屏的动作交回 `AppCoordinator`，避免新启动的 Chrome 作为前台应用把菜单栏拖到虚拟屏。
+- 优化 `window_move` 的返回时机：IPC 在触发迁移后等待窗口真正落到目标屏幕（最多 1.5 秒），返回的窗口坐标不再是移动前的过期快照。
+- 修复 `Core/WindowManager.swift` 拿回窗口时可能把窗口又放回虚拟屏的问题：`moveToVirtualScreen` 之前会无条件记录当前坐标作为「原始位置」，重复移入或窗口已在虚拟屏时会把虚拟屏坐标存成原始位置。现在只记录物理屏坐标，并在恢复时校验保存的位置不与虚拟屏相交。
+- 优化 `App/AppCoordinator.swift` 与 `Core/WindowManager.swift`：从虚拟屏拿回窗口改为纯位置恢复，不再激活目标应用，避免打断用户当前焦点。
 
 ### 修复（Fixed）
 - 修复 `scripts/setup_signing.sh` 创建本地开发证书后未清理此前 ad-hoc 签名残留的 TCC 记录，导致系统设置开关无法匹配新签名的问题。
@@ -28,6 +37,11 @@
 - 修复桌面浮窗拖动时鼠标指针短暂消失、关闭按钮无法点击及白色描边过粗的问题；拖动改为手动跟随指针，关闭按钮接受首次点击，边框调整为 1pt 白色圆角。
 - 修复桌面浮窗收起菜单后位置异常、关闭按钮点击未命中及双击放大被尺寸上限阻止的问题；现在可正常拖动、关闭并放大到更大尺寸。
 - 修复打开桌面浮窗时激活应用导致菜单栏弹窗失焦收起的问题；预览面板改为非激活窗口，不再抢占菜单焦点。
+- 修复微信等应用窗口偶尔「无法识别」的问题：`Core/WindowManager.swift` 之前给 AX 元素设置了 0.2s / 0.5s 的 `AXUIElementSetMessagingTimeout`，而应用刚被激活时 `kAXWindowsAttribute` 常在 500ms 内来不及返回（错误码 `-25200`），被误判成窗口不存在。移除该超时，恢复系统默认行为。
+- 新增窗口卡片点击屏障：主线程处理一次点击期间（同步 AX 调用）产生的后续点击会积压在事件流里，处理完后被逐个投递并各自再触发一次激活/迁移。`AppCoordinator` 记录主线程被阻塞的时间窗口，用点击事件自带的时间戳精确丢弃落在这个窗口内的积压点击，不引入定时器或固定阈值，也不会误伤之后新产生的点击。
+- 修复重复点击已置顶的窗口卡片会重复激活应用、导致窗口闪烁的问题；目标窗口已是前台应用最前窗口时不再执行置前操作。
+- 重构 `Core/WindowManager.swift` 的窗口枚举逻辑：已授权辅助功能时直接通过 `NSWorkspace.runningApplications`（`.regular`）与 `kAXWindowsAttribute`（`kAXStandardWindowSubrole`）枚举真实应用窗口，移除尺寸阈值与屏幕相交过滤，天然兼容台前调度（Stage Manager）与多空间场景。
+- 修复 `Core/WindowManager.swift` 移入/拿回窗口后未自动刷新列表的问题：在 `moveToVirtualScreen` 与 `restoreFromVirtualScreen` 后通过短周期轮询等待 `WindowServer` 坐标同步完成并自动刷新列表与缩略图。
 
 ### 新增（Added）
 - 新增一键打包安装脚本 `scripts/install_app.sh`（支持自动优雅退出旧 GUI 实例、编译打包、安装到 `/Applications` 或 `~/Applications` 并启动）。

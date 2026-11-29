@@ -245,6 +245,13 @@ final class IPCServer {
 
             if target == "physical" {
                 coordinator.takeBackFromVirtualScreen(win)
+                await coordinator.windowManager.waitForPlacement(
+                    windowID: win.id,
+                    onVirtual: false,
+                    virtualBounds: coordinator.displayManager.isRunning
+                        ? coordinator.displayManager.virtualDisplayBounds
+                        : nil
+                )
             } else {
                 if !coordinator.displayManager.isRunning {
                     coordinator.startVirtualScreen()
@@ -258,10 +265,11 @@ final class IPCServer {
                     }
                     return nil
                 }()
-                coordinator.windowManager.moveToVirtualScreen(
-                    win,
-                    virtualBounds: coordinator.displayManager.virtualDisplayBounds,
-                    customRect: customRect
+                coordinator.moveIntoVirtualScreen(win, customRect: customRect)
+                await coordinator.windowManager.waitForPlacement(
+                    windowID: win.id,
+                    onVirtual: true,
+                    virtualBounds: coordinator.displayManager.virtualDisplayBounds
                 )
             }
 
@@ -305,6 +313,7 @@ final class IPCServer {
             let maxW = params.int("maxWidth") ?? 1920
             let maxH = params.int("maxHeight") ?? 1080
             let format = params.string("format") ?? "jpeg"
+
             let captured = try await coordinator.thumbnailCapture.captureImageData(
                 displayID: displayID,
                 windowID: wid,
@@ -404,11 +413,22 @@ final class IPCServer {
                 virtualBounds: coordinator.displayManager.virtualDisplayBounds,
                 windowManager: coordinator.windowManager
             )
+            var window = launched.window
+            if let win = window, !win.isOnVirtualScreen {
+                coordinator.moveIntoVirtualScreen(win, customRect: launched.targetRect)
+                await coordinator.windowManager.waitForPlacement(
+                    windowID: win.id,
+                    onVirtual: true,
+                    virtualBounds: coordinator.displayManager.virtualDisplayBounds
+                )
+                coordinator.refreshAll()
+                window = coordinator.windowManager.windows.first(where: { $0.id == win.id }) ?? win
+            }
             return [
                 "pid": Int(launched.pid),
                 "profile": profile,
                 "userDataDir": launched.userDataDir,
-                "window": launched.window.map(windowDict) as Any
+                "window": window.map(windowDict) as Any
             ]
 
         default:
