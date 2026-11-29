@@ -310,15 +310,4 @@ final class AppCoordinator: ObservableObject {
     func openAccessibilitySettings() {
         windowManager.checkAccessibilityPermission(prompt: true)
     }
-
-    func relaunchApp() {
-        let bundlePath = Bundle.main.bundlePath
-        stopVirtualScreen()
-        ipcServer?.stop()
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/bin/sh")
-        proc.arguments = ["-c", "sleep 0.4; open -a \"\(bundlePath)\""]
-        try? proc.run()
-        NSApplication.shared.terminate(nil)
-    }
 }

@@ -18,15 +18,23 @@
 - 将桌面浮窗改为无边框、不可交互的虚拟屏实时预览，并支持直接拖动窗口背景移动及调整窗口大小。
 - 优化桌面浮窗为画中画风格：提供小、中、大三档尺寸，悬停显示尺寸切换与关闭控件，并增加轻量圆角描边。
 - 精简桌面浮窗控件为左上角关闭按钮，改用白色圆角描边与固定初始尺寸，并支持双击放大/还原。
+- 窗口卡片操作进行中时，窗口列表显示半透明「处理中…」遮罩，让用户看出此时不接受新的点击；遮罩会先完成渲染再进入同步 AX 工作，避免加载状态一闪而过或根本看不到。
+- 优化 `UI/MenuBarPopoverView.swift`：窗口管理分组列表中，当前屏幕所在分组固定排在物理屏幕分组最前（虚拟屏分组仍始终置顶）；点击窗口行即可将该窗口提到最前，无需先移入/拿回；每个分组标题右侧新增收起/展开按钮，可单独折叠分组详情。
+- 调整 `UI/MenuBarPopoverView.swift` 的窗口列表布局：移除「窗口管理」标题行与刷新按钮，改为直接列出所有显示器分组（无窗口的显示器也显示「暂无窗口」），并去掉滚动容器，让弹窗随内容向下延伸。
+- 优化 `UI/MenuBarPopoverView.swift` 的窗口列表交互：列表高度按内容自适应，只有超过宿主屏幕可用高度时才出现滚动；每行的「移入 / 拿回」按钮改为鼠标悬停在该行时才显示，未悬停时不占位也不可点击。
 - 窗口卡片点击保持单一行为：激活目标应用 → 置顶指定窗口 → 焦点还回弹窗，不做「是否已置顶」之类的分支判断，保证置前行为可预期。
 - 修复快速连续点击窗口卡片时偶发「点不过去」：新点击会作废旧的在途请求（`pendingRaise` 先清空），避免迟到的旧激活抢走焦点；同时若收到非当前请求的激活通知且距上次点击不足 1.5 秒，会重新把焦点还给弹窗（`focus.reclaim`）。
+- 修复 `UI/MenuBarPopoverView.swift` 点击窗口卡片「不生效」的问题：实测 macOS 会忽略跨应用的 `kAXRaiseAction`（返回成功但 z-order 不变，台前调度下后台应用窗口甚至不在当前舞台），必须激活目标应用才能真正置顶。
 - 恢复窗口卡片「置前但不抢焦点」的行为：`Core/WindowManager.swift` 拆出 `activateOwningApp` 与 `raiseWindow` 两个动作，`AppCoordinator` 在激活目标应用后监听 `NSWorkspace.didActivateApplicationNotification`，目标应用一成为前台就立即 raise 指定窗口，并无条件 `NSApp.activate` + `popover.makeKey()` 把焦点交还弹窗（不能根据 `NSApp.isActive` 判断，激活过渡期该值仍是旧的，会导致弹窗十几毫秒后再次丢 key）；全程不使用定时器或轮询，与「移入 / 拿回」的纯位置迁移路径相互独立。
 - 修复窗口「移入 / 拿回」时菜单栏在三块屏之间来回迁移造成的整屏闪烁与菜单意外关闭：实测 macOS 只在**前台应用的 key window** 换屏时才把活动显示器（连同各屏菜单栏）迁到那块屏幕。现在 `AppCoordinator.leaveFrontRoleIfNeeded` 仅在被移动窗口的应用恰好是前台应用时，先激活 AgentScreen 让它退到后台再迁移；后台应用的窗口迁移完全不触碰焦点。`WindowManager.restoreFromVirtualScreen` 移除 `focus` 参数，只负责把窗口移回物理屏。
 - 统一 `window_move` 的 IPC 与菜单栏两条路径：`IPCServer` 之前直接调用 `WindowManager`，绕过了 `AppCoordinator` 的迁移逻辑，导致 MCP 路径仍会把菜单栏拖进虚拟屏。现在两条路径都走 `AppCoordinator.moveIntoVirtualScreen` / `takeBackFromVirtualScreen`。
 - 统一 `chrome_launch` 的窗口置放路径：`ChromeCloner` 只负责启动与定位新窗口，把窗口移入虚拟屏的动作交回 `AppCoordinator`，避免新启动的 Chrome 作为前台应用把菜单栏拖到虚拟屏。
 - 优化 `window_move` 的返回时机：IPC 在触发迁移后等待窗口真正落到目标屏幕（最多 1.5 秒），返回的窗口坐标不再是移动前的过期快照。
 - 修复 `Core/WindowManager.swift` 拿回窗口时可能把窗口又放回虚拟屏的问题：`moveToVirtualScreen` 之前会无条件记录当前坐标作为「原始位置」，重复移入或窗口已在虚拟屏时会把虚拟屏坐标存成原始位置。现在只记录物理屏坐标，并在恢复时校验保存的位置不与虚拟屏相交。
+- 优化 `UI/MenuBarPopoverView.swift` 与 `Core/WindowManager.swift`：窗口管理按每个窗口实际所在的物理屏幕或虚拟屏幕名称分组展示，并在启动菜单的屏幕后标注「（当前屏幕）」。
 - 优化 `App/AppCoordinator.swift` 与 `Core/WindowManager.swift`：从虚拟屏拿回窗口改为纯位置恢复，不再激活目标应用，避免打断用户当前焦点。
+- 优化 `UI/MenuBarPopoverView.swift` 与 `App/AppCoordinator.swift`：未启动虚拟屏幕或未授予辅助功能权限时隐藏窗口管理区域，并在菜单打开时跳过不必要的窗口枚举。
+- 优化 `UI/MenuBarPopoverView.swift` 的弹窗布局与视觉样式：修复缩略图与窗口列表在 `MenuBarExtra` 中的尺寸塌陷问题，新增状态徽章、分组卡片列表、悬停反馈与底部状态栏。
 
 ### 修复（Fixed）
 - 修复 `scripts/setup_signing.sh` 创建本地开发证书后未清理此前 ad-hoc 签名残留的 TCC 记录，导致系统设置开关无法匹配新签名的问题。
@@ -42,6 +50,7 @@
 - 修复重复点击已置顶的窗口卡片会重复激活应用、导致窗口闪烁的问题；目标窗口已是前台应用最前窗口时不再执行置前操作。
 - 重构 `Core/WindowManager.swift` 的窗口枚举逻辑：已授权辅助功能时直接通过 `NSWorkspace.runningApplications`（`.regular`）与 `kAXWindowsAttribute`（`kAXStandardWindowSubrole`）枚举真实应用窗口，移除尺寸阈值与屏幕相交过滤，天然兼容台前调度（Stage Manager）与多空间场景。
 - 修复 `Core/WindowManager.swift` 移入/拿回窗口后未自动刷新列表的问题：在 `moveToVirtualScreen` 与 `restoreFromVirtualScreen` 后通过短周期轮询等待 `WindowServer` 坐标同步完成并自动刷新列表与缩略图。
+- 修复状态栏菜单在重复打开后权限状态未刷新的问题：在 `UI/MenuBarPopoverView.swift` 中通过宿主窗口 `didBecomeKeyNotification` / `didResignKeyNotification` 可靠触发权限与窗口列表刷新。
 
 ### 新增（Added）
 - 新增一键打包安装脚本 `scripts/install_app.sh`（支持自动优雅退出旧 GUI 实例、编译打包、安装到 `/Applications` 或 `~/Applications` 并启动）。
