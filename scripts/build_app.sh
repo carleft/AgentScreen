@@ -6,11 +6,16 @@ VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 BUNDLE_ID="local.antigravity.AgentScreen"
 APP_DIR="$ROOT/dist/AgentScreen.app"
 CHECK_ONLY=0
+RESET_TCC=0
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --check)
             CHECK_ONLY=1
+            shift
+            ;;
+        --reset-tcc)
+            RESET_TCC=1
             shift
             ;;
         --out)
@@ -127,14 +132,16 @@ detect_signing_identity() {
 SIGN_IDENTITY="$(detect_signing_identity)"
 codesign --force --deep --sign "$SIGN_IDENTITY" "$APP_DIR"
 
-# Ad-hoc signatures change CDHash on every rebuild; clear stale TCC entries
-# so System Settings never shows a misleading "ON" toggle bound to an old build.
-if [ "$SIGN_IDENTITY" = "-" ]; then
+# Ad-hoc signatures change CDHash on every rebuild, so macOS may treat the new
+# build as a different app and ask for Accessibility / Screen Recording again.
+# Stale TCC entries are only cleared when --reset-tcc is passed explicitly.
+if [ "$SIGN_IDENTITY" = "-" ] && [ "$RESET_TCC" -eq 1 ]; then
     tccutil reset Accessibility "$BUNDLE_ID" >/dev/null 2>&1 || true
     tccutil reset ScreenCapture "$BUNDLE_ID" >/dev/null 2>&1 || true
+    echo "已重置 AgentScreen 的辅助功能与屏幕录制授权（--reset-tcc）。"
 fi
 
 echo "Built: $APP_DIR (v$VERSION, signed with: $SIGN_IDENTITY)"
 if [ "$SIGN_IDENTITY" = "-" ]; then
-    echo "Tip: ad-hoc 签名每次重编译都会重置 TCC 权限；运行 ./scripts/setup_signing.sh 创建本地开发证书即可持久保留授权。"
+    echo "Tip: ad-hoc 签名每次重编译 CDHash 都会变化，重装后系统可能要求重新授予辅助功能与屏幕录制权限；运行 ./scripts/setup_signing.sh 创建本地开发证书可持久保留授权。若授权状态异常，可加 --reset-tcc 显式重置。"
 fi

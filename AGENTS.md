@@ -42,7 +42,7 @@ Sources/AgentScreen/
   ./scripts/build_app.sh
   ./scripts/install_app.sh
   ```
-  > **警告：** `./scripts/build_app.sh` 与 `./scripts/install_app.sh` 会覆盖 `dist/AgentScreen.app`（该二进制可能正作为 MCP 服务运行），且在 ad-hoc 签名（`CODESIGN_IDENTITY="-"`）下会执行 `tccutil reset` 清除辅助功能与屏幕录制权限。除非用户明确要求，否则不要在活跃会话期间静默执行完整打包或安装。
+  > **警告：** `./scripts/build_app.sh` 与 `./scripts/install_app.sh` 会覆盖 `dist/AgentScreen.app`（该二进制可能正作为 MCP 服务运行），且在 ad-hoc 签名（`CODESIGN_IDENTITY="-"`）下重编译后系统可能要求重新授予辅助功能与屏幕录制权限；仅当显式传入 `--reset-tcc` 时才会执行 `tccutil reset`。除非用户明确要求，否则不要在活跃会话期间静默执行完整打包或安装。
 
 ## 4. 编码风格与不变量
 

@@ -42,7 +42,7 @@ AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 A
 
 ### 保留系统权限（推荐，仅需执行一次）
 
-默认 ad-hoc 签名在每次重编译后会重置辅助功能与屏幕录制权限。运行一次以下命令创建并信任本地开发证书 `AgentScreen Local Dev`：
+默认 ad-hoc 签名在每次重编译后 CDHash 会变化，系统可能要求重新授予辅助功能与屏幕录制权限（构建脚本默认不会主动重置授权；如需清除旧授权，可给 `build_app.sh` 加 `--reset-tcc`）。运行一次以下命令创建并信任本地开发证书 `AgentScreen Local Dev`：
 
 ```bash
 ./scripts/setup_signing.sh

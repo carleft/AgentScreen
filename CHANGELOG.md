@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### 变更（Changed）
+- `scripts/build_app.sh` 在 ad-hoc 签名下默认不再执行 `tccutil reset`，避免误清用户已授予的权限；仅在显式传入 `--reset-tcc` 时重置，并保留重装后可能需要重新授权的提示。
+
 ## [0.1.0] - 2026-11-29
 
 ### 变更（Changed）
