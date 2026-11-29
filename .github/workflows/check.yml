@@ -10,7 +10,5 @@ jobs:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-      - name: Show runner architecture
-        run: uname -m
       - name: Compile check
         run: ./scripts/build_app.sh --check
