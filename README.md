@@ -38,7 +38,7 @@ AgentScreen 通过创建独立的虚拟显示器（`CGVirtualDisplay`），让 A
 需要先安装 Xcode Command Line Tools（`xcode-select --install`）。
 
 ```bash
-git clone <repository-url> AgentScreen
+git clone https://github.com/carlzuo/AgentScreen.git
 cd AgentScreen
 ./scripts/install_app.sh
 ```
@@ -47,7 +47,7 @@ cd AgentScreen
 
 ### 方式 B：预编译包
 
-从 GitHub Releases 页面下载 `AgentScreen-<version>-arm64.zip` 并解压。注意：
+从 GitHub Releases 页面下载 `AgentScreen-*-arm64.zip` 并解压。注意：
 
 - 该 zip 为 ad-hoc 签名，**未使用 Developer ID 签名，也未经 Apple 公证**。
 - 首次打开需右键应用 →「打开」，或执行：`xattr -dr com.apple.quarantine /Applications/AgentScreen.app`
