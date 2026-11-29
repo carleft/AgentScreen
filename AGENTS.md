@@ -1,5 +1,7 @@
 # AGENTS.md
 
+AI coding agents must read this before changing the repository.
+
 在 **AgentScreen** 仓库中工作的 AI 编程 Agent 必须遵循的开发指南与硬性约束。
 
 ## 1. 项目心智模型
