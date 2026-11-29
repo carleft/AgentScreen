@@ -432,8 +432,10 @@ enum AXInputController {
         }
         var pt = CGPoint.zero
         var sz = CGSize.zero
-        guard AXValueGetValue(posVal as! AXValue, .cgPoint, &pt),
-              AXValueGetValue(sizeVal as! AXValue, .cgSize, &sz) else {
+        guard CFGetTypeID(posVal) == AXValueGetTypeID(),
+              CFGetTypeID(sizeVal) == AXValueGetTypeID(),
+              AXValueGetValue(unsafeBitCast(posVal, to: AXValue.self), .cgPoint, &pt),
+              AXValueGetValue(unsafeBitCast(sizeVal, to: AXValue.self), .cgSize, &sz) else {
             return nil
         }
         return CGRect(origin: pt, size: sz)

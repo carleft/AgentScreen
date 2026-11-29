@@ -40,6 +40,7 @@
 - 将 `UI/FloatingPreviewWindow.swift` 中的 `ScreenCaptureKit` 流控制器与可交互视频视图（鼠标/键盘转发）拆到 `UI/FloatingPreviewVideo.swift`，浮窗控制器与视频管线分文件维护，单文件回到 500 行以内；仅移动代码，行为不变。
 
 ### 修复（Fixed）
+- 修复 `Automation/AXInputController.swift` 读取 AX 元素位置与尺寸时对返回值使用 `as!` 强制转换的问题：先校验 `CFGetTypeID` 再转换，类型不符时返回 `nil` 而不是崩溃，符合 AGENTS.md 对 AX 属性禁止强制解包的约束。
 - 修复 `scripts/setup_signing.sh` 创建本地开发证书后未清理此前 ad-hoc 签名残留的 TCC 记录，导致系统设置开关无法匹配新签名的问题。
 - 修复 `Core/ScreenThumbnailCapture.swift` 中 `refreshPermission()` 可能将已通过 `ScreenCaptureKit` 验证的屏幕录制权限覆盖回 `false` 的问题。
 - 修复 `Core/DisplayManager.swift` 开启虚拟屏后 Dock 跑到虚拟屏上的问题：macOS 会把 Dock 吸附到整个显示器排列中"朝向 Dock 方向的最外侧显示器"（右侧 Dock → 最右屏，左侧 Dock → 最左屏，底部 Dock → 最下屏），而原先固定把虚拟屏放在物理屏右侧，正好抢走了右侧 Dock。改为按 `com.apple.dock` 的 `orientation` 反向放置虚拟屏：右侧 Dock 放到最左侧、左侧 Dock 放到最右侧、底部 Dock 放到上方，并以对角线角点相邻避免鼠标误入。
