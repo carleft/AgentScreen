@@ -10,9 +10,14 @@ final class ScreenThumbnailCapture: ObservableObject {
     @Published private(set) var hasScreenCapturePermission: Bool = CGPreflightScreenCaptureAccess()
 
     private var timer: Timer?
+    private var confirmedByCapture = false
 
     func refreshPermission() {
-        hasScreenCapturePermission = CGPreflightScreenCaptureAccess()
+        if CGPreflightScreenCaptureAccess() {
+            hasScreenCapturePermission = true
+        } else {
+            hasScreenCapturePermission = confirmedByCapture
+        }
     }
 
     func requestPermission() {
@@ -50,11 +55,15 @@ final class ScreenThumbnailCapture: ObservableObject {
         do {
             let cgImage = try await captureCGImage(displayID: displayID, windowID: nil, width: 640, height: 360)
             thumbnail = NSImage(cgImage: cgImage, size: NSSize(width: 640, height: 360))
+            confirmedByCapture = true
             hasScreenCapturePermission = true
             captureError = nil
         } catch {
-            refreshPermission()
             let nsErr = error as NSError
+            if nsErr.code == -3801 {
+                confirmedByCapture = false
+            }
+            refreshPermission()
             if !hasScreenCapturePermission || nsErr.code == -3801 {
                 captureError = "需要屏幕录制权限（授权后需重启 AgentScreen）"
             } else {
