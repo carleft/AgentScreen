@@ -26,6 +26,7 @@
 - 建立面向 AI Agent 的项目文档体系（`AGENTS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/VERSIONING.md`、`CHANGELOG.md`）。
 - 初始化 Git 仓库配置（`.gitignore`、`.gitattributes`）。
 - 新增本地代码签名证书初始化脚本 `scripts/setup_signing.sh`：一键生成并信任 `AgentScreen Local Dev` 自签名证书，使重新打包安装后保留 macOS 辅助功能与屏幕录制权限。
+- 新增 MCP 工具 `floating_preview`（`action`: `open` / `close` / `toggle`），可远程打开或关闭虚拟屏的桌面浮窗预览；对应 IPC 方法同名，未启动虚拟屏时会先自动创建。
 
 ## [0.1.0] - 2026-11-28
 

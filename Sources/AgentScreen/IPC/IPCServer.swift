@@ -272,6 +272,31 @@ final class IPCServer {
             let updated = coordinator.windowManager.windows.first(where: { $0.id == win.id }) ?? win
             return ["window": windowDict(updated)]
 
+        case "floating_preview":
+            let action = (params.string("action") ?? "toggle").lowercased()
+            if !coordinator.displayManager.isRunning {
+                coordinator.startVirtualScreen()
+            }
+            guard coordinator.displayManager.isRunning else {
+                throw NSError(domain: "AgentScreen.FloatingPreview", code: 1, userInfo: [NSLocalizedDescriptionKey: coordinator.displayManager.lastError ?? "Failed to start virtual screen"])
+            }
+            let preview = coordinator.floatingPreview
+            switch action {
+            case "open":
+                if !preview.isVisible { coordinator.toggleFloatingPreview() }
+            case "close":
+                if preview.isVisible { coordinator.toggleFloatingPreview() }
+            case "toggle":
+                coordinator.toggleFloatingPreview()
+            default:
+                throw NSError(domain: "AgentScreen.FloatingPreview", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unknown action: \(action) (expected open, close or toggle)"])
+            }
+            return [
+                "visible": preview.isVisible,
+                "alwaysOnTop": preview.isAlwaysOnTop,
+                "virtualDisplay": displayStatusDict()
+            ]
+
         case "screen_capture":
             guard let displayID = coordinator.displayManager.virtualDisplayID else {
                 throw NSError(domain: "AgentScreen.Capture", code: 1, userInfo: [NSLocalizedDescriptionKey: "Virtual screen is not running. Call screen_create first."])
@@ -280,7 +305,6 @@ final class IPCServer {
             let maxW = params.int("maxWidth") ?? 1920
             let maxH = params.int("maxHeight") ?? 1080
             let format = params.string("format") ?? "jpeg"
-
             let captured = try await coordinator.thumbnailCapture.captureImageData(
                 displayID: displayID,
                 windowID: wid,

@@ -34,7 +34,7 @@ flowchart LR
 
 ## MCP 工具清单
 
-`--mcp` 桥接进程通过 `tools/list` 与 `tools/call` 暴露 10 个工具：
+`--mcp` 桥接进程通过 `tools/list` 与 `tools/call` 暴露 11 个工具：
 
 | 工具名 | 处理层 | 功能说明 |
 | :--- | :--- | :--- |
@@ -44,6 +44,7 @@ flowchart LR
 | `window_list` | `WindowManager` | 列出当前可见应用窗口及其是否位于虚拟屏中 |
 | `window_move` | `WindowManager` | 将指定窗口移入或拿回虚拟屏（支持自定义位置尺寸） |
 | `screen_capture` | `ScreenCaptureKit`（经由 `IPCServer`） | 截取虚拟屏画面（以 MCP 图片内容 + 元数据返回） |
+| `floating_preview` | `AppCoordinator` / `FloatingPreviewController` | 打开、关闭或切换桌面置顶浮窗预览 |
 | `ax_read` | `AXInputController` | 读取指定窗口或应用的辅助功能 UI 树 |
 | `input_send` | `AXInputController` | 注入点击、移动、拖拽、滚动、文本输入或快捷键事件 |
 | `chrome_profiles` | `ChromeCloner` | 列出本机 Google Chrome Profile 列表 |

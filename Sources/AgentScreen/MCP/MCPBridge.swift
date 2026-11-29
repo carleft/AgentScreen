@@ -228,6 +228,16 @@ enum MCPBridge {
                 ]
             ],
             [
+                "name": "floating_preview",
+                "description": "Open, close or toggle the always-on-top desktop preview window (PiP) that live-mirrors the virtual display on the physical screen. Creates the virtual display first if needed.",
+                "inputSchema": [
+                    "type": "object",
+                    "properties": [
+                        "action": ["type": "string", "enum": ["open", "close", "toggle"], "description": "Preview window action (default 'toggle')"]
+                    ]
+                ]
+            ],
+            [
                 "name": "screen_capture",
                 "description": "Capture a screenshot of the virtual display (or a specific windowID) using ScreenCaptureKit and return it as an image plus virtualBounds metadata.",
                 "inputSchema": [
