@@ -58,7 +58,7 @@
 - 修复 `UI/MenuBarPopoverView.swift` 点击窗口卡片「不生效」的问题：实测 macOS 会忽略跨应用的 `kAXRaiseAction`（返回成功但 z-order 不变，台前调度下后台应用窗口甚至不在当前舞台），必须激活目标应用才能真正置顶。
 - 修复状态栏菜单在重复打开后权限状态未刷新的问题：在 `UI/MenuBarPopoverView.swift` 中通过宿主窗口 `didBecomeKeyNotification` / `didResignKeyNotification` 可靠触发权限与窗口列表刷新。
 - 修复 `window_move` 与 `chrome_launch` 在窗口迁移超时后仍返回成功的问题：`IPCServer` 现在检查 `WindowManager.waitForPlacement` 的返回值，未在 1.5 秒内就位时返回明确错误；`WindowManager.schedulePostMovePolling` 超时后不再调用 `onSettled`，调用方不会把「放弃」当成「已就位」。
-- 补齐 `Package.swift` 中缺失的 SwiftUI 链接声明，使其与 `scripts/build_app.sh` 的框架列表一致；并在 README 明确受支持的构建入口是 `scripts/build_app.sh`。
+- 补齐 `Package.swift` 中缺失的 SwiftUI 链接声明，使其与 `scripts/build_app.sh` 的框架列表一致。注意：`swift build` 在仅安装 Command Line Tools（无完整 Xcode）的环境下会因 manifest 链接失败而无法使用，受支持的构建入口仍是 `scripts/build_app.sh`（见 README「环境要求」）。
 
 ### 新增（Added）
 - 菜单栏应用与虚拟显示器创建/销毁能力（`CGVirtualDisplay`）。
