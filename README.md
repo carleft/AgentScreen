@@ -83,8 +83,6 @@ open dist/AgentScreen.app
 
 ## 已知问题
 
-以下问题已记录于 [docs/CODE_ANALYSIS.md](docs/CODE_ANALYSIS.md)，0.1.0 暂未修复：
-
 - 部分 IPC 调用在后台线程以信号量等待主线程，存在卡顿/死锁风险。
 - 虚拟屏拓扑配置失败时会静默降级。
 - 目标窗口解析存在兜底匹配，可能选中非预期窗口。
