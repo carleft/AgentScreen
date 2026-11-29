@@ -30,6 +30,7 @@
 | `perf` | 性能优化 |
 | `docs` | 仅文档变更（`README.md`、`AGENTS.md`、`docs/`、`CHANGELOG.md`） |
 | `build` | 构建脚本、`Package.swift`、签名与打包调整 |
+| `ci` | GitHub Actions workflow 与 CI 配置 |
 | `chore` | 工具配置、`.gitignore`、版本号升级 |
 | `test` | 新增或修改测试 |
 
