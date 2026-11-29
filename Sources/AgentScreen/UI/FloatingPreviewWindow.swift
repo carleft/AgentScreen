@@ -6,27 +6,26 @@ import IOSurface
 import QuartzCore
 import ScreenCaptureKit
 
+private let floatingPreviewCornerRadius: CGFloat = 11
+
 @MainActor
 final class FloatingPreviewController: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var isVisible: Bool = false
     @Published var isAlwaysOnTop: Bool = true {
         didSet { applyWindowLevel() }
     }
-    @Published var isInteractive: Bool = true {
-        didSet {
-            videoView?.isInteractive = isInteractive
-            updateTitle()
-        }
-    }
-
+    private let initialSize = NSSize(width: 480, height: 270)
+    /// Gap between the preview window and the top/right edges of the screen.
+    private let initialMargin: CGFloat = 60
     private var window: NSPanel?
     private var videoView: InteractiveVideoView?
+    private var overlayView: FloatingPreviewOverlay?
+    private var isExpanded = false
+    private var initialFrame: NSRect?
     private var streamController: VirtualDisplayStreamController?
     private var currentDisplayID: CGDirectDisplayID?
     private var currentBounds: CGRect = .zero
 
-    private var pinButton: NSButton?
-    private var interactButton: NSButton?
 
     func show(displayID: CGDirectDisplayID, virtualBounds: CGRect) {
         currentDisplayID = displayID
@@ -40,12 +39,10 @@ final class FloatingPreviewController: NSObject, ObservableObject, NSWindowDeleg
             window?.contentAspectRatio = NSSize(width: virtualBounds.width, height: virtualBounds.height)
         }
         videoView?.virtualBounds = virtualBounds
-        videoView?.isInteractive = isInteractive
-        updateTitle()
         applyWindowLevel()
+        configureOverlay()
 
-        window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: false)
+        window?.orderFrontRegardless()
         isVisible = true
 
         startStream(displayID: displayID)
@@ -87,87 +84,88 @@ final class FloatingPreviewController: NSObject, ObservableObject, NSWindowDeleg
     // MARK: - Window Setup
 
     private func createWindow() {
-        let initialRect = NSRect(x: 120, y: 120, width: 720, height: 405)
+        let initialRect = makeInitialFrame()
         let panel = NSPanel(
             contentRect: initialRect,
-            styleMask: [.titled, .closable, .resizable, .miniaturizable],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
         panel.delegate = self
         panel.isReleasedWhenClosed = false
-        panel.minSize = NSSize(width: 320, height: 180)
-        panel.contentAspectRatio = NSSize(width: 16, height: 9)
-        panel.backgroundColor = .black
+        panel.hidesOnDeactivate = false
+        panel.minSize = initialSize
+        panel.maxSize = initialSize
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
         panel.isMovableByWindowBackground = false
-        panel.titleVisibility = .visible
-        panel.titlebarAppearsTransparent = false
+        panel.hasShadow = true
 
         let view = InteractiveVideoView(frame: NSRect(origin: .zero, size: initialRect.size))
+        view.isInteractive = false
         view.autoresizingMask = [.width, .height]
         panel.contentView = view
-
-        // Titlebar accessory buttons (Pin + Interact toggle)
-        let accessory = NSTitlebarAccessoryViewController()
-        accessory.layoutAttribute = .trailing
-
-        let container = NSStackView()
-        container.orientation = .horizontal
-        container.spacing = 6
-        container.edgeInsets = NSEdgeInsets(top: 0, left: 4, bottom: 0, right: 8)
-
-        let interactBtn = NSButton(title: "可交互", target: self, action: #selector(toggleInteract))
-        interactBtn.bezelStyle = .recessed
-        interactBtn.controlSize = .small
-        interactBtn.setButtonType(.pushOnPushOff)
-        interactBtn.state = isInteractive ? .on : .off
-        interactBtn.toolTip = "开启后可直接在浮窗内点击、滚轮和输入文字操作虚拟屏"
-
-        let pinBtn = NSButton(title: "置顶", target: self, action: #selector(togglePin))
-        pinBtn.bezelStyle = .recessed
-        pinBtn.controlSize = .small
-        pinBtn.setButtonType(.pushOnPushOff)
-        pinBtn.state = isAlwaysOnTop ? .on : .off
-        pinBtn.toolTip = "保持浮窗显示在所有窗口最前方"
-
-        container.addArrangedSubview(interactBtn)
-        container.addArrangedSubview(pinBtn)
-        container.frame = NSRect(x: 0, y: 0, width: 124, height: 24)
-
-        accessory.view = container
-        panel.addTitlebarAccessoryViewController(accessory)
-
-        self.pinButton = pinBtn
-        self.interactButton = interactBtn
+        view.onDoubleClick = { [weak self] in self?.toggleExpanded() }
         self.videoView = view
         self.window = panel
     }
 
-    @objc private func togglePin() {
-        isAlwaysOnTop.toggle()
-        pinButton?.state = isAlwaysOnTop ? .on : .off
+    /// Anchors the preview to the top-right corner of the main screen.
+    ///
+    /// `NSWindow` frames use a bottom-left origin, so the top margin has to be
+    /// converted through the screen height. The result is clamped to the
+    /// screen's visible frame so the window stays reachable on small displays.
+    private func makeInitialFrame() -> NSRect {
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
+            return NSRect(origin: NSPoint(x: initialMargin, y: initialMargin), size: initialSize)
+        }
+        let limits = screen.visibleFrame
+        let x = screen.frame.maxX - initialSize.width - initialMargin
+        let y = screen.frame.maxY - initialSize.height - initialMargin
+        return NSRect(
+            origin: NSPoint(
+                x: min(max(x, limits.minX), limits.maxX - initialSize.width),
+                y: min(max(y, limits.minY), limits.maxY - initialSize.height)
+            ),
+            size: initialSize
+        )
     }
 
-    @objc private func toggleInteract() {
-        isInteractive.toggle()
-        interactButton?.state = isInteractive ? .on : .off
-        interactButton?.title = isInteractive ? "可交互" : "仅观看"
+    private func configureOverlay() {
+        guard overlayView == nil, let window, let contentView = window.contentView else { return }
+        let overlay = FloatingPreviewOverlay(frame: contentView.bounds)
+        overlay.autoresizingMask = [.width, .height]
+        overlay.onClose = { [weak self] in self?.hide() }
+        contentView.addSubview(overlay, positioned: .above, relativeTo: nil)
+        overlayView = overlay
+    }
+
+    private func toggleExpanded() {
+        guard let window else { return }
+        if isExpanded {
+            window.maxSize = initialSize
+            if let initialFrame { window.setFrame(initialFrame, display: true, animate: true) }
+        } else {
+            initialFrame = window.frame
+            let screenFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
+            let width = min(initialSize.width * 2.2, screenFrame.width * 0.92)
+            let height = width * 9.0 / 16.0
+            window.maxSize = NSSize(width: width, height: height)
+            let frame = window.frame
+            window.setFrame(NSRect(x: frame.midX - width / 2, y: frame.midY - height / 2, width: width, height: height), display: true, animate: true)
+        }
+        isExpanded.toggle()
     }
 
     private func applyWindowLevel() {
         guard let window else { return }
         if isAlwaysOnTop {
             window.level = .floating
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         } else {
             window.level = .normal
             window.collectionBehavior = [.managed]
         }
-    }
-
-    private func updateTitle() {
-        let mode = isInteractive ? "可交互" : "仅观看"
-        window?.title = "AgentScreen 虚拟屏 · \(mode)"
     }
 
     // MARK: - Live SCStream
@@ -178,9 +176,8 @@ final class FloatingPreviewController: NSObject, ObservableObject, NSWindowDeleg
 
         let controller = VirtualDisplayStreamController { [weak videoView] surface in
             videoView?.updateFrame(surface: surface)
-        } onError: { [weak self] msg in
-            Task { @MainActor [weak self] in
-                self?.window?.title = "AgentScreen 虚拟屏 · \(msg)"
+        } onError: { msg in
+            Task { @MainActor in
             }
         }
         self.streamController = controller
@@ -199,6 +196,49 @@ final class FloatingPreviewController: NSObject, ObservableObject, NSWindowDeleg
         }
         videoView?.clearFrame()
     }
+}
+
+@MainActor
+private final class FloatingPreviewOverlay: NSView {
+    var onClose: (() -> Void)?
+    private let closeButton = FloatingCloseButton()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.cornerRadius = floatingPreviewCornerRadius
+        layer?.cornerCurve = .continuous
+        layer?.borderWidth = 1
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.82).cgColor
+        layer?.masksToBounds = true
+        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "关闭浮窗")
+        closeButton.target = self
+        closeButton.action = #selector(closePreview)
+        closeButton.bezelStyle = .circular
+        closeButton.controlSize = .small
+        closeButton.toolTip = "关闭浮窗"
+        closeButton.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(closeButton)
+        NSLayoutConstraint.activate([
+            closeButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            closeButton.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            closeButton.widthAnchor.constraint(equalToConstant: 22),
+            closeButton.heightAnchor.constraint(equalToConstant: 22)
+        ])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    @objc private func closePreview() { onClose?() }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self ? nil : hit
+    }
+}
+
+private final class FloatingCloseButton: NSButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 // MARK: - Live ScreenCaptureKit Stream (GPU IOSurface -> CALayer)
@@ -269,10 +309,13 @@ private final class VirtualDisplayStreamController: NSObject, SCStreamOutput, SC
 private final class InteractiveVideoView: NSView {
     var virtualBounds: CGRect = .zero
     var isInteractive: Bool = true
+    var onDoubleClick: (() -> Void)?
 
     private let videoLayer = CALayer()
     private var trackingArea: NSTrackingArea?
     private var lastTargetPID: pid_t?
+    private var dragStartWindowOrigin: NSPoint?
+    private var dragStartMouseLocation: NSPoint?
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -281,6 +324,9 @@ private final class InteractiveVideoView: NSView {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
+        layer?.cornerRadius = floatingPreviewCornerRadius
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
         videoLayer.contentsGravity = .resizeAspect
         videoLayer.backgroundColor = NSColor.black.cgColor
         layer?.addSublayer(videoLayer)
@@ -311,6 +357,53 @@ private final class InteractiveVideoView: NSView {
         )
         addTrackingArea(area)
         trackingArea = area
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 {
+            onDoubleClick?()
+            return
+        }
+        if !isInteractive {
+            dragStartWindowOrigin = window?.frame.origin
+            dragStartMouseLocation = NSEvent.mouseLocation
+        } else {
+            window?.makeFirstResponder(self)
+            guard let pt = mapToVirtualGlobal(event), let pid = hitTestPID(at: pt) else { return }
+            lastTargetPID = pid
+            if let cg = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left) {
+                cg.setIntegerValueField(.mouseEventClickState, value: Int64(max(1, event.clickCount)))
+                cg.flags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
+                cg.postToPid(pid)
+            }
+        }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        if !isInteractive {
+            guard let window, let origin = dragStartWindowOrigin, let start = dragStartMouseLocation else { return }
+            let current = NSEvent.mouseLocation
+            window.setFrameOrigin(NSPoint(
+                x: origin.x + current.x - start.x,
+                y: origin.y + current.y - start.y
+            ))
+            return
+        }
+        guard isInteractive, let pt = mapToVirtualGlobal(event), let pid = lastTargetPID ?? hitTestPID(at: pt) else { return }
+        if let cg = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: pt, mouseButton: .left) {
+            cg.postToPid(pid)
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        dragStartWindowOrigin = nil
+        dragStartMouseLocation = nil
+        guard isInteractive, let pt = mapToVirtualGlobal(event), let pid = lastTargetPID ?? hitTestPID(at: pt) else { return }
+        if let cg = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left) {
+            cg.setIntegerValueField(.mouseEventClickState, value: Int64(max(1, event.clickCount)))
+            cg.flags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
+            cg.postToPid(pid)
+        }
     }
 
     func updateFrame(surface: IOSurface) {
@@ -372,33 +465,6 @@ private final class InteractiveVideoView: NSView {
             }
         }
         return fallbackPID ?? lastTargetPID
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        window?.makeFirstResponder(self)
-        guard isInteractive, let pt = mapToVirtualGlobal(event), let pid = hitTestPID(at: pt) else { return }
-        lastTargetPID = pid
-        if let cg = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left) {
-            cg.setIntegerValueField(.mouseEventClickState, value: Int64(max(1, event.clickCount)))
-            cg.flags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
-            cg.postToPid(pid)
-        }
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        guard isInteractive, let pt = mapToVirtualGlobal(event), let pid = lastTargetPID ?? hitTestPID(at: pt) else { return }
-        if let cg = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: pt, mouseButton: .left) {
-            cg.postToPid(pid)
-        }
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        guard isInteractive, let pt = mapToVirtualGlobal(event), let pid = lastTargetPID ?? hitTestPID(at: pt) else { return }
-        if let cg = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left) {
-            cg.setIntegerValueField(.mouseEventClickState, value: Int64(max(1, event.clickCount)))
-            cg.flags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
-            cg.postToPid(pid)
-        }
     }
 
     override func rightMouseDown(with event: NSEvent) {

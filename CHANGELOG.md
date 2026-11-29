@@ -14,12 +14,20 @@
 - 升级 `scripts/build_app.sh`，支持递归扫描 Swift 源文件并新增无副作用的 `--check` 编译校验模式。
 - 优化打包与安装脚本：`scripts/install_app.sh` 改为通过临时暂存目录构建并自动清理/注销遗留的 `dist/AgentScreen.app`，避免系统中同时存在两份 `AgentScreen.app`；`scripts/build_app.sh` 新增 `--out` 参数与签名身份自动检测（优先使用 `AgentScreen Local Dev` 或 `Apple Development` 证书）。
 - 优化 `Core/DisplayManager.swift` 的虚拟屏默认坐标布局：改为将虚拟屏放置在物理屏对角线角落（仅 1px 角点相邻），从显示拓扑上避免物理鼠标误入虚拟屏。
+- 桌面浮窗初始位置由左下角改为右上角，距屏幕顶部与右侧边缘各 60pt，并钳制在主屏可见区域内。
+- 将桌面浮窗改为无边框、不可交互的虚拟屏实时预览，并支持直接拖动窗口背景移动及调整窗口大小。
+- 优化桌面浮窗为画中画风格：提供小、中、大三档尺寸，悬停显示尺寸切换与关闭控件，并增加轻量圆角描边。
+- 精简桌面浮窗控件为左上角关闭按钮，改用白色圆角描边与固定初始尺寸，并支持双击放大/还原。
 
 ### 修复（Fixed）
 - 修复 `scripts/setup_signing.sh` 创建本地开发证书后未清理此前 ad-hoc 签名残留的 TCC 记录，导致系统设置开关无法匹配新签名的问题。
 - 修复 `Core/ScreenThumbnailCapture.swift` 中 `refreshPermission()` 可能将已通过 `ScreenCaptureKit` 验证的屏幕录制权限覆盖回 `false` 的问题。
 - 修复 `Core/DisplayManager.swift` 开启虚拟屏后 Dock 跑到虚拟屏上的问题：macOS 会把 Dock 吸附到整个显示器排列中"朝向 Dock 方向的最外侧显示器"（右侧 Dock → 最右屏，左侧 Dock → 最左屏，底部 Dock → 最下屏），而原先固定把虚拟屏放在物理屏右侧，正好抢走了右侧 Dock。改为按 `com.apple.dock` 的 `orientation` 反向放置虚拟屏：右侧 Dock 放到最左侧、左侧 Dock 放到最右侧、底部 Dock 放到上方，并以对角线角点相邻避免鼠标误入。
 - 修复 `Core/DisplayManager.swift` 开关虚拟屏时导致物理屏重排的问题：创建前记录物理屏基线快照（Baseline），等待虚拟屏上线后在同一个 `CGBeginDisplayConfiguration` 事务中固定原有物理屏坐标并按 Dock 方向放置虚拟屏，销毁后按基线校验恢复。
+- 修复桌面浮窗的实时预览画面以直角覆盖圆角描边的问题：将圆角裁剪应用到承载视频的根图层，画面四角现在会正确裁切。
+- 修复桌面浮窗拖动时鼠标指针短暂消失、关闭按钮无法点击及白色描边过粗的问题；拖动改为手动跟随指针，关闭按钮接受首次点击，边框调整为 1pt 白色圆角。
+- 修复桌面浮窗收起菜单后位置异常、关闭按钮点击未命中及双击放大被尺寸上限阻止的问题；现在可正常拖动、关闭并放大到更大尺寸。
+- 修复打开桌面浮窗时激活应用导致菜单栏弹窗失焦收起的问题；预览面板改为非激活窗口，不再抢占菜单焦点。
 
 ### 新增（Added）
 - 新增一键打包安装脚本 `scripts/install_app.sh`（支持自动优雅退出旧 GUI 实例、编译打包、安装到 `/Applications` 或 `~/Applications` 并启动）。
