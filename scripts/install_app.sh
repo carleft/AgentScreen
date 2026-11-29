@@ -115,6 +115,6 @@ echo "MCP 命令路径: $TARGET_APP/Contents/MacOS/AgentScreen --mcp"
 if [ "$ACTUAL_SIGN" = "ad-hoc (-)" ]; then
     echo "提示: 当前为 ad-hoc 签名，首次启动需重新授权；运行 ./scripts/setup_signing.sh 后即可在重装时保留权限。"
     if [ "$PREV_INSTALLED" -eq 1 ]; then
-        echo "提示: 重装后若辅助功能/屏幕录制异常，可执行 ./scripts/build_app.sh --reset-tcc 后重新授权。"
+        echo "提示: 重装后若辅助功能/屏幕录制异常，可执行 ./scripts/build_app.sh --reset-tcc && ./scripts/install_app.sh，再重新授权。"
     fi
 fi
