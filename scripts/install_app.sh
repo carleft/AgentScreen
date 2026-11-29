@@ -81,6 +81,10 @@ if [ ! -w "$INSTALL_DIR" ]; then
     echo "错误: 目录 '$INSTALL_DIR' 无写入权限。可改用 './scripts/install_app.sh --user' 安装到 ~/Applications。" >&2
     exit 1
 fi
+PREV_INSTALLED=0
+if [ -e "$TARGET_APP" ]; then
+    PREV_INSTALLED=1
+fi
 rm -rf "$TARGET_APP"
 ditto "$STAGE_APP" "$TARGET_APP"
 
@@ -110,4 +114,7 @@ echo "安装完成: $TARGET_APP (v${VERSION}, 签名: ${ACTUAL_SIGN})"
 echo "MCP 命令路径: $TARGET_APP/Contents/MacOS/AgentScreen --mcp"
 if [ "$ACTUAL_SIGN" = "ad-hoc (-)" ]; then
     echo "提示: 当前为 ad-hoc 签名，首次启动需重新授权；运行 ./scripts/setup_signing.sh 后即可在重装时保留权限。"
+    if [ "$PREV_INSTALLED" -eq 1 ]; then
+        echo "提示: 重装后若辅助功能/屏幕录制异常，可执行 ./scripts/build_app.sh --reset-tcc 后重新授权。"
+    fi
 fi
