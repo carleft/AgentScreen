@@ -265,77 +265,6 @@ final class IPCServer {
             let updated = coordinator.windowManager.windows.first(where: { $0.id == win.id }) ?? win
             return ["window": windowDict(updated)]
 
-        case "window_open":
-            let bundleID = params.string("bundleID")
-            let app = params.string("app")
-            let urlString = params.string("url")
-            guard bundleID != nil || app != nil || urlString != nil else {
-                throw ipcError("AgentScreen.Window", 5, "Provide at least one of app, bundleID or url")
-            }
-            if !coordinator.displayManager.isRunning {
-                coordinator.startVirtualScreen()
-            }
-            guard coordinator.displayManager.isRunning else {
-                throw ipcError("AgentScreen.Window", 6, coordinator.displayManager.lastError ?? "Failed to start virtual screen")
-            }
-
-            coordinator.refreshAll()
-            let before = Set(coordinator.windowManager.windows.map(\.id))
-            let config = NSWorkspace.OpenConfiguration()
-            config.activates = false
-            let appURL = resolveAppURL(bundleID: bundleID, app: app)
-            var launchedPID: pid_t?
-
-            if let urlString {
-                guard let url = URL(string: urlString), url.scheme != nil else {
-                    throw ipcError("AgentScreen.Window", 7, "Invalid url: \(urlString)")
-                }
-                let running: NSRunningApplication
-                if let appURL {
-                    running = try await NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: config)
-                } else {
-                    running = try await NSWorkspace.shared.open(url, configuration: config)
-                }
-                launchedPID = running.processIdentifier
-            } else if let appURL {
-                let running = try await NSWorkspace.shared.openApplication(at: appURL, configuration: config)
-                launchedPID = running.processIdentifier
-            } else {
-                throw ipcError("AgentScreen.Window", 8, "Application not found: \(app ?? bundleID ?? "")")
-            }
-
-            var newWindow: ManagedWindow?
-            let deadline = Date().addingTimeInterval(8)
-            while Date() < deadline {
-                try await Task.sleep(nanoseconds: 300_000_000)
-                coordinator.refreshAll()
-                newWindow = coordinator.windowManager.windows.first {
-                    !before.contains($0.id) && (launchedPID == nil || $0.pid == launchedPID)
-                }
-                if newWindow != nil { break }
-            }
-            if newWindow == nil, let pid = launchedPID {
-                newWindow = coordinator.windowManager.windows.first { $0.pid == pid && !$0.isOnVirtualScreen }
-            }
-            guard let win = newWindow else {
-                throw ipcError("AgentScreen.Window", 9, "Opened, but no window appeared within 8s. Check Accessibility permission, or find the window with status(includeAll) and use window_move.")
-            }
-
-            if !win.isOnVirtualScreen {
-                coordinator.moveIntoVirtualScreen(win)
-                let placed = await coordinator.windowManager.waitForPlacement(
-                    windowID: win.id,
-                    onVirtual: true,
-                    virtualBounds: coordinator.displayManager.virtualDisplayBounds
-                )
-                if !placed {
-                    throw ipcError("AgentScreen.Window", 3, "Window opened but did not reach the virtual screen in time")
-                }
-            }
-            coordinator.refreshAll()
-            let updated = coordinator.windowManager.windows.first(where: { $0.id == win.id }) ?? win
-            return ["window": windowDict(updated)]
-
         case "preview":
             let action = (params.string("action") ?? "toggle").lowercased()
             if !coordinator.displayManager.isRunning {
@@ -392,26 +321,6 @@ final class IPCServer {
 
     private func ipcError(_ domain: String, _ code: Int, _ message: String) -> NSError {
         NSError(domain: domain, code: code, userInfo: [NSLocalizedDescriptionKey: message])
-    }
-
-    private func resolveAppURL(bundleID: String?, app: String?) -> URL? {
-        if let bundleID,
-           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            return url
-        }
-        guard let app else { return nil }
-        if let running = NSWorkspace.shared.runningApplications.first(where: {
-            $0.localizedName?.localizedCaseInsensitiveCompare(app) == .orderedSame
-        }), let url = running.bundleURL {
-            return url
-        }
-        for dir in ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/Applications/Utilities"] {
-            let path = "\(dir)/\(app).app"
-            if FileManager.default.fileExists(atPath: path) {
-                return URL(fileURLWithPath: path)
-            }
-        }
-        return nil
     }
 
     @MainActor

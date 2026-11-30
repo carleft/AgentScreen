@@ -456,7 +456,7 @@ struct MenuBarPopoverView: View {
                 Circle()
                     .fill(Color.green.opacity(0.85))
                     .frame(width: 5, height: 5)
-                Text("MCP / IPC 服务已就绪")
+                Text("本地控制服务已就绪")
                     .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
             }
