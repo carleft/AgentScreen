@@ -47,7 +47,23 @@ Install the Skill itself separately, for example `npx skills add carleft/AgentSc
 
    Compute the rectangle from `bounds` (leave a margin), then confirm the window appears in the preview. Do not rely on the app opening on the virtual display by itself; new windows land on the display that owns the menu bar.
 
-   Creating a window activates its app, which can raise that app's existing windows over the user's other windows. Record the frontmost app before creating, and re-activate it afterwards. If the window was only created to verify the preview, close it before stopping the virtual display — stopping the display restores every parked window onto the physical screen.
+   Creating a window activates its app, which can raise that app's existing windows over the user's other windows. Record the frontmost app before creating, and re-activate it afterwards.
+
+   Close the new window before stopping the virtual display. `screen stop` restores every window still on the virtual display onto the physical screen, so leaving it open moves it over the user's windows. Close it by bounds, since Chrome's `id` and `index` are not stable across AppleScript calls:
+
+   ```bash
+   osascript <<'EOF'
+   tell application "Google Chrome"
+     set n to count of windows
+     repeat with i from n to 1 by -1
+       set b to bounds of window i
+       if (item 1 of b) < -1000 then close window i
+     end repeat
+   end tell
+   EOF
+   ```
+
+   Then re-run `status --all` and confirm only the original windows remain before calling `screen stop`.
 7. Do not move a window the user is actively using unless the user requested it.
 8. If Accessibility permission is missing, stop and ask the user to grant it in System Settings. Do not repeatedly retry.
 
