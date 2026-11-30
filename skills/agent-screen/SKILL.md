@@ -20,6 +20,8 @@ bash "$SOURCE_DIR/AgentScreen/scripts/install_app.sh"
 
 The installer builds the app into `~/.local/share/agent-screen` and links `~/.local/bin/agent-screen`. It does not install to `/Applications` or grant macOS permissions.
 
+Always install through this script. Never build into a temporary directory and run the binary from there: the user's environment must end up with a real `~/.local/bin/agent-screen`, and a temp build leaves no working CLI behind.
+
 Accessibility and Screen Recording must be granted by the user in System Settings. Never bypass or silently reset them.
 
 Install the Skill itself separately, for example `npx skills add carleft/AgentScreen --skill agent-screen -g -a codex -y` (Node.js 22.20+).
@@ -38,6 +40,8 @@ Install the Skill itself separately, for example `npx skills add carleft/AgentSc
    ```
 
    Compute the rectangle from `bounds` (leave a margin), then confirm the window appears in the preview. Do not rely on the app opening on the virtual display by itself; new windows land on the display that owns the menu bar.
+
+   Creating a window activates its app, which can raise that app's existing windows over the user's other windows. Record the frontmost app before creating, and re-activate it afterwards. If the window was only created to verify the preview, close it before stopping the virtual display — stopping the display restores every parked window onto the physical screen.
 7. Do not move a window the user is actively using unless the user requested it.
 8. If Accessibility permission is missing, stop and ask the user to grant it in System Settings. Do not repeatedly retry.
 
@@ -47,6 +51,7 @@ Install the Skill itself separately, for example `npx skills add carleft/AgentSc
 - Run `agent-screen screen stop` only if this task started the virtual display and it is no longer needed. Do not stop a display that was already running before the task.
 - The floating preview is the user-visible indicator for the virtual display and is always opened with it. Closing the preview closes the virtual display; stopping the display closes the preview. Do not close the preview independently while the display remains active.
 - The preview needs Screen Recording permission to show live content; the virtual display and CLI can still operate if capture permission is unavailable.
+- Verify the preview from `status` (`previewVisible: true`) or a full-screen screenshot of the main display. The preview is a 480×270 panel in the top-right corner; never move or resize it, and never screenshot the preview window alone — that captures the preview inside itself and proves nothing.
 
 ## CLI reference
 

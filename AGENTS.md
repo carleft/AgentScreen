@@ -41,7 +41,7 @@ Sources/AgentScreen/
   ./scripts/build_app.sh
   ./scripts/install_app.sh
   ```
-  > **警告：** `./scripts/install_app.sh` 会替换用户目录中的 AgentScreen.app，并停止其 accessory 服务；执行前需得到用户确认。不要静默重置 TCC 权限。
+  > **说明：** 用户要求安装或使用 AgentScreen 即视为已授权执行 `install_app.sh`，无需二次确认；脚本会替换用户目录中的 `AgentScreen.app` 并停止其 accessory 服务。不要静默重置 TCC 权限。
 
 ## 4. 编码风格与不变量
 
