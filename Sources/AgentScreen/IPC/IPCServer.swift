@@ -206,6 +206,13 @@ final class IPCServer {
 
         case "window_move":
             coordinator.refreshAll()
+            guard coordinator.windowManager.hasAccessibilityPermission else {
+                throw ipcError(
+                    "AgentScreen.Window",
+                    5,
+                    "Accessibility permission is required. Grant it to AgentScreen in System Settings → Privacy & Security → Accessibility, then retry."
+                )
+            }
             let wid = params.int("windowID").map { CGWindowID($0) }
             let appName = params.string("appName")
             let titleContains = params.string("titleContains")
@@ -248,13 +255,23 @@ final class IPCServer {
                     return nil
                 }()
                 coordinator.moveIntoVirtualScreen(win, customRect: customRect)
+                if let err = coordinator.windowManager.lastError {
+                    throw ipcError("AgentScreen.Window", 2, err)
+                }
                 let placed = await coordinator.windowManager.waitForPlacement(
                     windowID: win.id,
                     onVirtual: true,
                     virtualBounds: coordinator.displayManager.virtualDisplayBounds
                 )
                 if !placed {
-                    throw ipcError("AgentScreen.Window", 3, "Timed out waiting for window to move onto the virtual screen")
+                    let stillFound = coordinator.windowManager.windows.contains { $0.id == win.id }
+                    throw ipcError(
+                        "AgentScreen.Window",
+                        3,
+                        stillFound
+                            ? "Window stayed on the physical screen after the move (check Accessibility permission for AgentScreen)"
+                            : "Window disappeared while moving to the virtual screen"
+                    )
                 }
             }
 
@@ -267,23 +284,20 @@ final class IPCServer {
 
         case "preview":
             let action = (params.string("action") ?? "toggle").lowercased()
-            if !coordinator.displayManager.isRunning {
-                coordinator.startVirtualScreen()
-            }
-            guard coordinator.displayManager.isRunning else {
-                throw ipcError("AgentScreen.FloatingPreview", 1, coordinator.displayManager.lastError ?? "Failed to start virtual screen")
-            }
-            let preview = coordinator.floatingPreview
             switch action {
             case "open":
-                if !preview.isVisible { coordinator.toggleFloatingPreview() }
+                if !coordinator.displayManager.isRunning { coordinator.startVirtualScreen() }
             case "close":
-                if preview.isVisible { coordinator.toggleFloatingPreview() }
+                if coordinator.displayManager.isRunning { coordinator.stopVirtualScreen() }
             case "toggle":
                 coordinator.toggleFloatingPreview()
             default:
                 throw ipcError("AgentScreen.FloatingPreview", 2, "Unknown action: \(action) (expected open, close or toggle)")
             }
+            guard !["open", "toggle"].contains(action) || coordinator.displayManager.isRunning else {
+                throw ipcError("AgentScreen.FloatingPreview", 1, coordinator.displayManager.lastError ?? "Failed to start virtual screen")
+            }
+            let preview = coordinator.floatingPreview
             return [
                 "visible": preview.isVisible,
                 "alwaysOnTop": preview.isAlwaysOnTop,

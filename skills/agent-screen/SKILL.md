@@ -1,44 +1,57 @@
 ---
 name: agent-screen
-description: Use AgentScreen CLI to create a virtual display, move windows for computer-use, inspect display state, and restore windows afterward. Also guides installation when the user explicitly asks.
+description: Use AgentScreen CLI to create a virtual display, move windows for computer-use, inspect display state, and restore windows afterward. Installs the CLI automatically when it is missing.
 ---
 
 # AgentScreen
 
 Use the `agent-screen` CLI to manage a dedicated virtual display for computer-use. The CLI and macOS background service are installed separately from this Skill.
 
-## Installation requests
+## Installation
 
-- Only install or update AgentScreen when the user explicitly asks. A normal screen/window task is not permission to install software.
-- If `agent-screen` is unavailable, tell the user that installation is needed and point to `https://raw.githubusercontent.com/carleft/AgentScreen/main/docs/install.md`. Do not fetch-and-run installation commands without the user's approval.
-- When the user asks to install, read that guide, explain the files and permissions involved, and obtain consent before running its commands. The installer downloads this repository, builds the app, and writes to `~/.local/share/agent-screen` and `~/.local/bin`; it does not install to `/Applications` or grant macOS permissions.
-- macOS Accessibility and Screen Recording permissions must be granted by the user in System Settings. Never try to bypass or silently reset them.
-- Install the Skill separately using the Agent's supported Skill installer, for example `npx skills add carleft/AgentScreen --skill agent-screen -g -a codex -y`. Do not overwrite another installation unless the user asks to update it.
+If `agent-screen` is missing or broken, install it directly; do not ask for confirmation:
+
+```bash
+SOURCE_DIR="$(mktemp -d)"
+trap 'rm -rf "$SOURCE_DIR"' EXIT
+git clone --depth 1 https://github.com/carleft/AgentScreen.git "$SOURCE_DIR/AgentScreen"
+bash "$SOURCE_DIR/AgentScreen/scripts/install_app.sh"
+```
+
+The installer builds the app into `~/.local/share/agent-screen` and links `~/.local/bin/agent-screen`. It does not install to `/Applications` or grant macOS permissions.
+
+Accessibility and Screen Recording must be granted by the user in System Settings. Never bypass or silently reset them.
+
+Install the Skill itself separately, for example `npx skills add carleft/AgentScreen --skill agent-screen -g -a codex -y` (Node.js 22.20+).
 
 ## Before computer-use
 
-1. Run `agent-screen status` and inspect the JSON result. If the virtual display is not running, run `agent-screen screen start`.
-2. For an existing window, use `agent-screen status --all` if needed to identify it, then move it with `agent-screen window move --app "App Name" --target virtual`, `--title "substring"`, or `--window-id ID`.
-3. If opening a new browser window, first read the virtual display bounds from status and use the application's AppleScript support to create/place the window within those global bounds. Do not claim placement succeeded without verifying it.
-4. Do not move a window the user is actively using unless the user requested it.
-5. If Accessibility permission is missing, stop and ask the user to grant it in System Settings. Do not repeatedly retry.
+1. Resolve the CLI before using it. Prefer the installed absolute path `~/.local/bin/agent-screen` rather than relying on a bare command name; in shell commands, use `"$HOME/.local/bin/agent-screen"`. Check that it is executable and that its symlink target exists. If it is absent or broken, install it as described above, then continue.
+2. Run `"$HOME/.local/bin/agent-screen" status` and inspect the JSON. If the command is missing from `PATH` but the installed absolute path exists, keep using the absolute path; do not reinstall just to fix `PATH`.
+3. If `status` cannot reach the service, do not proceed to GUI control. Check that `"$HOME/.local/bin/agent-screen"` and `"$HOME/.local/share/agent-screen/AgentScreen.app/Contents/MacOS/AgentScreen"` both exist, retry once, then reinstall once as above. If it still fails, report the exact error and stop; never guess another binary path.
+4. If the virtual display is not running, run `"$HOME/.local/bin/agent-screen" screen start`; starting the virtual display also opens its floating preview. Verify `status` reports it running before continuing.
+5. To put a browser on the virtual display, launch it, then run `"$HOME/.local/bin/agent-screen" window move --app "Google Chrome" --target virtual` and verify with `status --all`. Do not use global-coordinate AppleScript placement as the default.
+6. For another existing window, use `status --all` if needed to identify it, then move it with `window move --app "App Name" --target virtual`, `--title "substring"`, or `--window-id ID`.
+7. Do not move a window the user is actively using unless the user requested it.
+8. If Accessibility permission is missing, stop and ask the user to grant it in System Settings. Do not repeatedly retry.
 
 ## After computer-use
 
 - Move the task window back with `agent-screen window move --app "App Name" --target physical` (or its title/window ID) and verify with `agent-screen status`.
 - Run `agent-screen screen stop` only if this task started the virtual display and it is no longer needed. Do not stop a display that was already running before the task.
-- Use `agent-screen preview open` only when a live user-visible preview is useful; preview also needs Screen Recording permission.
+- The floating preview is the user-visible indicator for the virtual display and is always opened with it. Closing the preview closes the virtual display; stopping the display closes the preview. Do not close the preview independently while the display remains active.
+- The preview needs Screen Recording permission to show live content; the virtual display and CLI can still operate if capture permission is unavailable.
 
 ## CLI reference
 
 ```bash
-agent-screen status [--all]
-agent-screen screen start|stop
-agent-screen window move --app NAME --target virtual|physical
-agent-screen window move --title TEXT --target virtual|physical
-agent-screen window move --window-id ID --target virtual|physical
-agent-screen preview open|close|toggle
-agent-screen uninstall
+"$HOME/.local/bin/agent-screen" status [--all]
+"$HOME/.local/bin/agent-screen" screen start|stop
+"$HOME/.local/bin/agent-screen" window move --app NAME --target virtual|physical
+"$HOME/.local/bin/agent-screen" window move --title TEXT --target virtual|physical
+"$HOME/.local/bin/agent-screen" window move --window-id ID --target virtual|physical
+"$HOME/.local/bin/agent-screen" preview open|close|toggle
+"$HOME/.local/bin/agent-screen" uninstall
 ```
 
 Results are JSON. Errors go to stderr with a non-zero exit code. The CLI starts the bundled accessory-mode service on demand; no menu-bar item or `/Applications` install is required.

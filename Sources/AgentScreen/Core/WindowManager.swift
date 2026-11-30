@@ -32,7 +32,7 @@ private enum WindowTuning {
     static let postMovePollIntervalNanos: UInt64 = 60_000_000
     /// `waitForPlacement` polling interval.
     static let placementPollIntervalNanos: UInt64 = 50_000_000
-    static let placementTimeout: TimeInterval = 1.5
+    static let placementTimeout: TimeInterval = 3.0
 }
 
 @MainActor
@@ -217,7 +217,10 @@ final class WindowManager: ObservableObject {
             targetSize = CGSize(width: targetWidth, height: targetHeight)
         }
 
-        _ = Self.setAXFrame(axWindow, origin: targetOrigin, size: targetSize)
+        let result = Self.setAXFrame(axWindow, origin: targetOrigin, size: targetSize)
+        if result.position != .success {
+            lastError = "无法移动「\(window.appName)」的窗口（AX 位置设置失败：\(result.position.rawValue)，请确认已授予辅助功能权限）"
+        }
         refreshWindows(virtualBounds: virtualBounds)
         schedulePostMovePolling(
             windowID: window.id,
@@ -375,7 +378,10 @@ final class WindowManager: ObservableObject {
                 return axWin
             }
         }
-        return axWindows.first
+        // Never fall back to an arbitrary window: moving a different window
+        // reports success while the requested one stays put, which surfaces
+        // later as an unexplained placement timeout.
+        return nil
     }
 
     @discardableResult

@@ -26,16 +26,6 @@ if [ ! -f "$ROOT/Sources/AgentScreen/App/EntryPoint.swift" ]; then
     exit 1
 fi
 
-if [ "${AGENT_SCREEN_CONFIRM_INSTALL:-}" != "yes" ]; then
-    printf 'This installs AgentScreen %s to:\n  %s\n  %s/agent-screen\nIt does not install to /Applications or grant macOS permissions. Continue? [y/N] ' \
-        "$(tr -d '[:space:]' < "$ROOT/VERSION")" "$INSTALL_DIR/$APP_NAME" "$BIN_DIR"
-    read -r answer
-    case "$answer" in
-        y|Y|yes|YES) ;;
-        *) echo "Installation cancelled."; exit 0 ;;
-    esac
-fi
-
 mkdir -p "$INSTALL_DIR" "$BIN_DIR"
 if [ ! -w "$INSTALL_DIR" ] || [ ! -w "$BIN_DIR" ]; then
     echo "Install directories must be writable: $INSTALL_DIR and $BIN_DIR" >&2

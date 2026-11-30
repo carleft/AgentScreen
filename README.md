@@ -28,7 +28,7 @@ Use the skills CLI to install the instructions into the agent of your choice (No
 npx skills add carleft/AgentScreen --skill agent-screen -g -a codex -y
 ```
 
-The Skill does not install software on its own. Ask your agent to read and follow the [installation guide](docs/install.md); it must explain the changes and obtain your approval before installing the CLI and service.
+If the CLI is missing, ask your agent to install it by following [docs/install.md](docs/install.md).
 
 ### Install the CLI and service from source
 
@@ -38,14 +38,7 @@ For developers who have cloned this repository:
 ./scripts/install_app.sh
 ```
 
-For an agent-led install from the repository:
-
-```bash
-SOURCE_DIR="$(mktemp -d /tmp/agent-screen-source.XXXXXX)"
-trap 'rm -rf "$SOURCE_DIR"' EXIT
-git clone --depth 1 https://github.com/carleft/AgentScreen.git "$SOURCE_DIR/AgentScreen"
-AGENT_SCREEN_CONFIRM_INSTALL=yes bash "$SOURCE_DIR/AgentScreen/scripts/install_app.sh"
-```
+For an agent-led install from the repository, follow [docs/install.md](docs/install.md).
 
 The installer clones this repository, builds the app, installs `AgentScreen.app` to `~/.local/share/agent-screen`, and creates the `~/.local/bin/agent-screen` command. It does not install to `/Applications`, start the menu-bar UI, or grant permissions. Add `~/.local/bin` to `PATH` if needed.
 

@@ -39,7 +39,9 @@ flowchart LR
 | `preview open|close|toggle` | 控制桌面置顶浮窗预览。 |
 | `uninstall` | 移除用户级应用、CLI 链接并重置应用授权。 |
 
-Agent Skill 位于 `skills/agent-screen/SKILL.md`，仅指导 CLI 使用和按用户同意进行安装；安装指南为 `docs/install.md`。
+Agent Skill 位于 `skills/agent-screen/SKILL.md`，指导 CLI 使用，并在 CLI 缺失时直接安装；安装指南为 `docs/install.md`。
+
+虚拟屏启动时同步显示桌面浮窗；关闭浮窗会停止虚拟屏，停止虚拟屏也会关闭浮窗。预览是虚拟屏状态的可见开关，不是独立生命周期。
 
 ## macOS 底层约束
 

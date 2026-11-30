@@ -11,6 +11,7 @@ let floatingPreviewCornerRadius: CGFloat = 11
 @MainActor
 final class FloatingPreviewController: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var isVisible: Bool = false
+    var onClose: (() -> Void)?
     @Published var isAlwaysOnTop: Bool = true {
         didSet { applyWindowLevel() }
     }
@@ -135,7 +136,7 @@ final class FloatingPreviewController: NSObject, ObservableObject, NSWindowDeleg
         guard overlayView == nil, let window, let contentView = window.contentView else { return }
         let overlay = FloatingPreviewOverlay(frame: contentView.bounds)
         overlay.autoresizingMask = [.width, .height]
-        overlay.onClose = { [weak self] in self?.hide() }
+        overlay.onClose = { [weak self] in self?.onClose?() }
         contentView.addSubview(overlay, positioned: .above, relativeTo: nil)
         overlayView = overlay
     }

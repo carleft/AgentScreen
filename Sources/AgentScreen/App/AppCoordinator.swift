@@ -36,6 +36,9 @@ final class AppCoordinator: ObservableObject {
     private var blockingStartedAt: TimeInterval?
 
     init() {
+        floatingPreview.onClose = { [weak self] in
+            self?.stopVirtualScreen()
+        }
         let server = IPCServer(coordinator: self)
         self.ipcServer = server
         server.start()
@@ -78,6 +81,7 @@ final class AppCoordinator: ObservableObject {
 
     func startVirtualScreen() {
         displayManager.createVirtualDisplay(width: 1920, height: 1080, hiDPI: true)
+        guard displayManager.isRunning else { return }
         refreshAll()
         thumbnailCapture.startPolling { [weak self] in
             self?.displayManager.virtualDisplayID
@@ -86,6 +90,12 @@ final class AppCoordinator: ObservableObject {
             displayID: displayManager.virtualDisplayID,
             virtualBounds: displayManager.virtualDisplayBounds
         )
+        if let displayID = displayManager.virtualDisplayID {
+            floatingPreview.show(
+                displayID: displayID,
+                virtualBounds: displayManager.virtualDisplayBounds
+            )
+        }
     }
 
     func stopVirtualScreen() {
@@ -101,13 +111,11 @@ final class AppCoordinator: ObservableObject {
     }
 
     func toggleFloatingPreview() {
-        if !displayManager.isRunning {
+        if displayManager.isRunning {
+            stopVirtualScreen()
+        } else {
             startVirtualScreen()
         }
-        floatingPreview.toggle(
-            displayID: displayManager.virtualDisplayID,
-            virtualBounds: displayManager.virtualDisplayBounds
-        )
     }
 
     func moveIntoVirtualScreen(
