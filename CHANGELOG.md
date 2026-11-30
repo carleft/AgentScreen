@@ -6,6 +6,7 @@
 
 ## [Unreleased]
 - Agent Skill 在源码仓库内安装时直接运行本地 `install_app.sh`，避免装到与当前提交不一致的远端版本。
+- Agent Skill 禁止用临时目录构建或 `AGENTSCREEN_SOCKET` 伪造安装；安装指南同步给出仓库内安装方式。
 - Agent Skill 明确必须通过 `install_app.sh` 安装，禁止临时目录构建绕过；补充预览验证方式和新建窗口的前台/关闭注意事项。
 - Agent Skill 补充在虚拟屏内创建新窗口的 AppleScript 流程，并说明新窗口默认落在菜单栏所在屏幕。
 - 修复启动虚拟屏后桌面浮窗不显示的问题；浮窗现在随虚拟屏一起打开。

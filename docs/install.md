@@ -4,6 +4,14 @@
 
 ## 安装或更新
 
+在 AgentScreen 源码仓库内直接运行：
+
+```bash
+bash scripts/install_app.sh
+```
+
+否则先克隆仓库再运行安装器：
+
 ```bash
 SOURCE_DIR="$(mktemp -d /tmp/agent-screen-source.XXXXXX)"
 trap 'rm -rf "$SOURCE_DIR"' EXIT

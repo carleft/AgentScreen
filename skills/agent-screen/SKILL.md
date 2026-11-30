@@ -26,7 +26,7 @@ bash "$SOURCE_DIR/AgentScreen/scripts/install_app.sh"
 
 The installer builds the app into `~/.local/share/agent-screen` and links `~/.local/bin/agent-screen`. It does not install to `/Applications` or grant macOS permissions.
 
-Always install through this script. Never build into a temporary directory and run the binary from there: the user's environment must end up with a real `~/.local/bin/agent-screen`, and a temp build leaves no working CLI behind.
+Always install through this script. Never build into a temporary directory and run the binary from there, and never point `AGENTSCREEN_SOCKET` at a temporary service to fake an install: the user's environment must end up with a real `~/.local/bin/agent-screen` and the default `/tmp/agentscreen.sock`, and a temp build leaves no working CLI behind.
 
 Accessibility and Screen Recording must be granted by the user in System Settings. Never bypass or silently reset them.
 
