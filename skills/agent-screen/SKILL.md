@@ -30,8 +30,14 @@ Install the Skill itself separately, for example `npx skills add carleft/AgentSc
 2. Run `"$HOME/.local/bin/agent-screen" status` and inspect the JSON. If the command is missing from `PATH` but the installed absolute path exists, keep using the absolute path; do not reinstall just to fix `PATH`.
 3. If `status` cannot reach the service, do not proceed to GUI control. Check that `"$HOME/.local/bin/agent-screen"` and `"$HOME/.local/share/agent-screen/AgentScreen.app/Contents/MacOS/AgentScreen"` both exist, retry once, then reinstall once as above. If it still fails, report the exact error and stop; never guess another binary path.
 4. If the virtual display is not running, run `"$HOME/.local/bin/agent-screen" screen start`; starting the virtual display also opens its floating preview. Verify `status` reports it running before continuing.
-5. To put a browser on the virtual display, launch it, then run `"$HOME/.local/bin/agent-screen" window move --app "Google Chrome" --target virtual` and verify with `status --all`. Do not use global-coordinate AppleScript placement as the default.
-6. For another existing window, use `status --all` if needed to identify it, then move it with `window move --app "App Name" --target virtual`, `--title "substring"`, or `--window-id ID`.
+5. To put an existing window on the virtual display, run `"$HOME/.local/bin/agent-screen" window move --app "Google Chrome" --target virtual` and verify with `status --all`. Use `--title "substring"` or `--window-id ID` when several windows match.
+6. To create a new window directly on the virtual display, read the bounds from `status` and set them in the app's own scripting call, e.g. for Chrome:
+
+   ```bash
+   osascript -e 'tell application "Google Chrome" to set bounds of (make new window) to {-1820, -980, -820, -280}'
+   ```
+
+   Compute the rectangle from `bounds` (leave a margin), then confirm the window appears in the preview. Do not rely on the app opening on the virtual display by itself; new windows land on the display that owns the menu bar.
 7. Do not move a window the user is actively using unless the user requested it.
 8. If Accessibility permission is missing, stop and ask the user to grant it in System Settings. Do not repeatedly retry.
 

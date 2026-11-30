@@ -5,6 +5,7 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本（SemVer）](https://semver.org/lang/zh-CN/)。
 
 ## [Unreleased]
+- Agent Skill 补充在虚拟屏内创建新窗口的 AppleScript 流程，并说明新窗口默认落在菜单栏所在屏幕。
 - 修复启动虚拟屏后桌面浮窗不显示的问题；浮窗现在随虚拟屏一起打开。
 - 修复窗口移动在 AX 定位失败时静默移动错误窗口、随后报“超时”的问题，改为返回明确错误；缺少辅助功能权限时直接提示授权。
 - Agent Skill 优先使用安装 CLI 的绝对路径，并在后台服务启动失败时停止后续 GUI 操作、报告诊断信息。
