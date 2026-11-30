@@ -9,7 +9,13 @@ Use the `agent-screen` CLI to manage a dedicated virtual display for computer-us
 
 ## Installation
 
-If `agent-screen` is missing or broken, install it directly; do not ask for confirmation:
+If `agent-screen` is missing or broken, install it directly; do not ask for confirmation. If you are already inside an AgentScreen source checkout, run its installer so you install that exact revision:
+
+```bash
+bash scripts/install_app.sh
+```
+
+Otherwise clone the repository first, then run the installer from the clone:
 
 ```bash
 SOURCE_DIR="$(mktemp -d)"
